@@ -1,6 +1,6 @@
 use Modern::Perl;
 use Test::NoWarnings;
-use Test::More tests => 9;
+use Test::More tests => 10;
 use Test::MockModule;
 
 use t::lib::Mocks;
@@ -103,6 +103,57 @@ subtest 'saving the item filters' => sub {
     page( $p, 'op=cud-save&include_withdrawn=1' );
     ok( !$s->include_hidden,   'one at a time: hidden off' );
     ok( $s->include_withdrawn, 'one at a time: withdrawn on' );
+};
+
+subtest 'the addresses to give to Libris, and the Apache instructions' => sub {
+    plan tests => 15;
+    my $p = fresh_plugin();
+
+    t::lib::Mocks::mock_preference( 'OPACBaseURL', 'https://katalog.example.org/' );
+    my $html     = page($p);
+    my ($blue)   = $html =~ m{(<div class="alert alert-info" id="libris-addresses">.*?</div>)}s;
+    my ($yellow) = $html =~ m{(<div class="alert alert-warning" id="apache-rewrite">.*?</div>)}s;
+    ok( $blue,                                           'a blue info alert holds the addresses' );
+    ok( $yellow,                                         'a yellow alert holds the Apache instructions' );
+    ok( index( $html, $blue ) < index( $html, $yellow ), 'the yellow alert is below the blue one' ) if $blue && $yellow;
+
+    like(
+        $blue, qr{https://katalog\.example\.org/api/v1/contrib/librisservices/loan-status\b},
+        'loan status address, built from OPACBaseURL'
+    );
+    like(
+        $blue, qr{https://katalog\.example\.org/api/v1/contrib/librisservices/redirect-bibitem\b},
+        'record link address'
+    );
+    like(
+        $blue, qr{https://katalog\.example\.org/api/v1/contrib/librisservices/redirect-reserve\b},
+        'hold link address'
+    );
+    unlike( $blue, qr{org//api},    'no doubled slash when OPACBaseURL ends in one' );
+    unlike( $blue, qr/RewriteRule/, 'and none of the Apache lines' );
+
+    like( $yellow, qr{RewriteRule \^/loan-status\$}, 'the rewrite lines are in the yellow alert' );
+    unlike( $yellow, qr{https://katalog}, 'which does not repeat the addresses' );
+
+    t::lib::Mocks::mock_preference( 'OPACBaseURL', '' );
+    my ($blue_unset) = page($p) =~ m{(<div class="alert alert-info" id="libris-addresses">.*?</div>)}s;
+    like(
+        $blue_unset, qr{https://your-opac-address/api/v1/contrib/librisservices/loan-status},
+        'with OPACBaseURL unset the address has a placeholder'
+    );
+    like( $blue_unset, qr/OPACBaseURL/, 'and says why' );
+
+    $plugin_mock->mock(
+        _translator => sub { Koha::Plugin::Com::OpenFifth::LibrisServices::I18N::translator('sv-SE') } );
+    t::lib::Mocks::mock_preference( 'OPACBaseURL', 'https://katalog.example.org' );
+    my $sv = page($p);
+    $plugin_mock->unmock('_translator');
+    like( $sv, qr/Adresser att ange i Libris/,             'blue alert in Swedish' );
+    like( $sv, qr/Om Libris behåller de gamla adresserna/, 'yellow alert in Swedish' );
+    like(
+        $sv, qr{https://katalog\.example\.org/api/v1/contrib/librisservices/loan-status},
+        'addresses are not translated'
+    );
 };
 
 subtest 'only a POST changes anything' => sub {

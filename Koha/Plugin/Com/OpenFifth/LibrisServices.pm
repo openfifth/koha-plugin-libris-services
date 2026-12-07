@@ -96,9 +96,17 @@ sub configure {
     }
     $job_id = $self->rebuild_enqueue if $op eq 'cud-rebuild';
 
+    # The addresses to give Libris are built from OPACBaseURL; with it unset the page shows a placeholder
+    my $opac_base_url = C4::Context->preference('OPACBaseURL') // '';
+    $opac_base_url =~ s{/+$}{};
+    my $libris_host = 'https://your-opac-address';
+
     my $template = $self->get_template( { file => 'templates/configure.tt' } );
     $template->param(
         lt                => $self->_translator,
+        opac_base_url     => $opac_base_url,
+        libris_host       => $libris_host,
+        libris_base       => ( $opac_base_url || $libris_host ) . '/api/v1/contrib/' . $self->api_namespace,
         include_hidden    => $settings->include_hidden,
         include_withdrawn => $settings->include_withdrawn,
         index_ready       => $settings->index_ready,

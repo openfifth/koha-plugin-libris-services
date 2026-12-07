@@ -14,7 +14,14 @@
   "Identifiers indexed:": "Indexerade identifierare:",
   "Rebuild index": "Bygg om index",
   "The index is kept up to date when records are added, changed or deleted. Rebuild it after a bulk import that bypassed Koha, or if it seems to be out of step.": "Indexet hålls uppdaterat när poster läggs till, ändras eller tas bort. Bygg om det efter en massimport som gick förbi Koha, eller om det verkar ha hamnat ur synk.",
-  "Keeping the old addresses working": "Låt de gamla adresserna fortsätta fungera",
-  "Libris is configured with the old addresses. To answer them from this plugin, add these lines to the OPAC virtual host, then reload Apache:": "Libris är inställt på de gamla adresserna. För att besvara dem från det här pluginet, lägg till de här raderna i OPAC:s virtuella värd och ladda sedan om Apache:",
-  "Or point Libris at the /api/v1/contrib/librisservices/ addresses directly. Test with a known record before switching over.": "Eller peka Libris direkt på adresserna under /api/v1/contrib/librisservices/. Testa med en känd post innan du byter."
+  "Addresses to give to Libris": "Adresser att ange i Libris",
+  "In Libris, enter these addresses for your library. Libris adds the identifiers of the record (bibid, libris_99, isbn, issn) as query parameters.": "Ange de här adresserna för ert bibliotek i Libris. Libris lägger till postens identifierare (bibid, libris_99, isbn, issn) som frågeparametrar.",
+  "Loan status": "Lånestatus",
+  "Link to the record": "Länk till posten",
+  "Link to place a hold": "Länk för att reservera",
+  "The OPACBaseURL preference is not set. Replace {address} with the address of your OPAC.": "Inställningen OPACBaseURL är inte angiven. Ersätt {address} med adressen till ert OPAC.",
+  "The addresses must be reachable from Libris without logging in.": "Adresserna måste kunna nås från Libris utan inloggning.",
+  "If Libris keeps the old addresses": "Om Libris behåller de gamla adresserna",
+  "To answer the old addresses from this plugin, add these lines to the OPAC virtual host, then reload Apache:": "För att besvara de gamla adresserna från det här pluginet, lägg till de här raderna i OPAC:s virtuella värd och ladda sedan om Apache:",
+  "The old addresses are /loan-status, /redirect-bibitem and /redirect-reserve. Test with a known record before switching over.": "De gamla adresserna är /loan-status, /redirect-bibitem och /redirect-reserve. Testa med en känd post innan du byter."
 }

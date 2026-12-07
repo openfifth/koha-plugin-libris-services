@@ -14,6 +14,30 @@
         <div class="alert alert-warning">[% lt('The identifier index has not been built yet. Until the first rebuild has completed, Libris requests are answered with 503 (try again later). Press "Rebuild index" below, and make sure a background job worker is running.') | html %]</div>
     [% END %]
 
+    <div class="alert alert-info" id="libris-addresses">
+        <h2 class="h5">[% lt('Addresses to give to Libris') | html %]</h2>
+        <p>[% lt('In Libris, enter these addresses for your library. Libris adds the identifiers of the record (bibid, libris_99, isbn, issn) as query parameters.') | html %]</p>
+        <ul>
+            <li>[% lt('Loan status') | html %]: <code>[% libris_base | html %]/loan-status</code></li>
+            <li>[% lt('Link to the record') | html %]: <code>[% libris_base | html %]/redirect-bibitem</code></li>
+            <li>[% lt('Link to place a hold') | html %]: <code>[% libris_base | html %]/redirect-reserve</code></li>
+        </ul>
+        [% UNLESS opac_base_url %]
+            <p>[% lt('The OPACBaseURL preference is not set. Replace {address} with the address of your OPAC.', { address = libris_host }) | html %]</p>
+        [% END %]
+        <p>[% lt('The addresses must be reachable from Libris without logging in.') | html %]</p>
+    </div>
+
+    <div class="alert alert-warning" id="apache-rewrite">
+        <h2 class="h5">[% lt('If Libris keeps the old addresses') | html %]</h2>
+        <p>[% lt('To answer the old addresses from this plugin, add these lines to the OPAC virtual host, then reload Apache:') | html %]</p>
+        <pre>RewriteEngine On
+RewriteRule ^/loan-status$ /api/v1/app.pl/api/v1/contrib/librisservices/loan-status [PT]
+RewriteRule ^/redirect-bibitem$ /api/v1/app.pl/api/v1/contrib/librisservices/redirect-bibitem [PT]
+RewriteRule ^/redirect-reserve$ /api/v1/app.pl/api/v1/contrib/librisservices/redirect-reserve [PT]</pre>
+        <p>[% lt('The old addresses are /loan-status, /redirect-bibitem and /redirect-reserve. Test with a known record before switching over.') | html %]</p>
+    </div>
+
     <form method="post">
         <input type="hidden" name="class" value="[% CLASS | html %]" />
         <input type="hidden" name="method" value="[% METHOD | html %]" />
@@ -49,11 +73,4 @@
     </form>
     <p class="hint">[% lt('The index is kept up to date when records are added, changed or deleted. Rebuild it after a bulk import that bypassed Koha, or if it seems to be out of step.') | html %]</p>
 
-    <h2>[% lt('Keeping the old addresses working') | html %]</h2>
-    <p>[% lt('Libris is configured with the old addresses. To answer them from this plugin, add these lines to the OPAC virtual host, then reload Apache:') | html %]</p>
-    <pre>RewriteEngine On
-RewriteRule ^/loan-status$ /api/v1/app.pl/api/v1/contrib/librisservices/loan-status [PT]
-RewriteRule ^/redirect-bibitem$ /api/v1/app.pl/api/v1/contrib/librisservices/redirect-bibitem [PT]
-RewriteRule ^/redirect-reserve$ /api/v1/app.pl/api/v1/contrib/librisservices/redirect-reserve [PT]</pre>
-    <p class="hint">[% lt('Or point Libris at the /api/v1/contrib/librisservices/ addresses directly. Test with a known record before switching over.') | html %]</p>
 [% END %]

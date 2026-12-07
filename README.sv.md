@@ -6,7 +6,7 @@ Besvarar de förfrågningar som Libris ställer till ett biblioteks Koha: **lån
 
 Libris är Sveriges nationella samkatalog. Den frågar varje bibliotek efter status för dess exemplar genom att anropa en adress med en identifierare för posten; XML-formatet är definierat av Kungliga biblioteket. Det här pluginet hittar posten i Koha, läser dess exemplar och svarar i det formatet.
 
-![Konfigurationssidan för Libris-tjänster i Kohas personalgränssnitt: två inställningar för vilka exemplar som visas, identifierarindexet med en knapp för ombyggnad, och Apache-omskrivningsraderna](docs/configure-page.png)
+![Konfigurationssidan för Libris-tjänster i Kohas personalgränssnitt: adresserna att ange i Libris, Apache-omskrivningsraderna för de gamla adresserna, inställningarna för exemplar och identifierarindexet](docs/configure-page.png)
 
 ## Varför ett plugin
 
@@ -30,7 +30,7 @@ Det här pluginet behöver inget av det. Det är **beroendefritt** och **install
 
 1. Hämta den senaste `.kpz` från sidan med utgåvor och ladda upp den under *Administration > Hantera plugin*, och aktivera den.
 2. Öppna pluginets konfigurationssida och tryck på **Bygg om index**. Vänta tills bakgrundsjobbet är klart (sidan länkar till det). Tills den första ombyggnaden är klar svarar alla tre adresserna **503** med en `Retry-After`-rubrik, vilket säger åt Libris att försöka igen senare i stället för att posten inte finns.
-3. Peka Libris på de nya adresserna, eller behåll Libris gamla adresser och lägg till omskrivningsraderna som visas på konfigurationssidan i OPAC:s virtuella värd:
+3. Ge Libris de nya adresserna. Konfigurationssidan visar dem, färdiga att kopiera, i en blå ruta överst (byggda på er `OPACBaseURL`): en för lånestatus och en var för länken till posten och länken för att reservera. Om Libris i stället ska fortsätta använda sina gamla adresser, lägg till omskrivningsraderna som visas i den gula rutan under den i OPAC:s virtuella värd och ladda om Apache:
 
    ```apache
    RewriteEngine On

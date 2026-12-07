@@ -11,7 +11,7 @@ Libris is the Swedish national union catalogue. It asks each library for the sta
 an address with an identifier for the record; the XML format is defined by the National Library of Sweden.
 This plugin finds the record in Koha, reads its items, and answers in that format.
 
-![The Libris Services configuration page in the Koha staff interface: two settings for which items are listed, the identifier index with a rebuild button, and the Apache rewrite lines](docs/configure-page.png)
+![The Libris Services configuration page in the Koha staff interface: the addresses to give to Libris, the Apache rewrite lines for the old addresses, the item settings and the identifier index](docs/configure-page.png)
 
 ## Why a plugin
 
@@ -39,8 +39,10 @@ This plugin needs none of that. It is **dependency free** and **installs as an o
 2. Open the plugin's configuration page and press **Rebuild index**. Wait for the background job to finish
    (the page links to it). Until the first rebuild has completed, all three addresses answer **503** with a
    `Retry-After` header, which tells Libris to try again later rather than that the record does not exist.
-3. Point Libris at the new addresses, or keep Libris's old addresses and add the rewrite lines shown on the
-   configuration page to the OPAC virtual host:
+3. Give Libris the new addresses. The configuration page shows them, ready to copy, in a blue box at the top
+   (built from your `OPACBaseURL`): one for the loan status and one each for the link to the record and the link
+   to place a hold. If Libris is to keep using its old addresses instead, add the rewrite lines shown in the yellow
+   box below it to the OPAC virtual host, and reload Apache:
 
    ```apache
    RewriteEngine On

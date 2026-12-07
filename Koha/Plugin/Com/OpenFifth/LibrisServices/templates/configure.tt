@@ -1,17 +1,17 @@
 [% USE raw %]
-[% WRAPPER "wrapper-staff-tool-plugin.inc" method="config" plugin_title="Libris Services" %]
-    <h1>Libris Services</h1>
+[% WRAPPER "wrapper-staff-tool-plugin.inc" method="config" plugin_title=lt('Libris Services') %]
+    <h1>[% lt('Libris Services') | html %]</h1>
 
     [% IF saved %]
-        <div class="alert alert-success">Configuration saved.</div>
+        <div class="alert alert-success">[% lt('Configuration saved.') | html %]</div>
     [% END %]
 
     [% IF job_id %]
-        <div class="alert alert-info">A rebuild of the identifier index has been queued. <a href="/cgi-bin/koha/admin/background_jobs.pl?op=view&amp;id=[% job_id | uri %]">View job [% job_id | html %]</a></div>
+        <div class="alert alert-info">[% lt('A rebuild of the identifier index has been queued.') | html %] <a href="/cgi-bin/koha/admin/background_jobs.pl?op=view&amp;id=[% job_id | uri %]">[% lt('View job {id}', { id = job_id }) | html %]</a></div>
     [% END %]
 
     [% UNLESS index_ready %]
-        <div class="alert alert-warning">The identifier index has not been built yet. Until the first rebuild has completed, Libris requests are answered with 503 (try again later). Press "Rebuild index" below, and make sure a background job worker is running.</div>
+        <div class="alert alert-warning">[% lt('The identifier index has not been built yet. Until the first rebuild has completed, Libris requests are answered with 503 (try again later). Press "Rebuild index" below, and make sure a background job worker is running.') | html %]</div>
     [% END %]
 
     <form method="post">
@@ -20,40 +20,40 @@
         [% INCLUDE 'csrf-token.inc' %]
         <input type="hidden" name="cud-save" value="1" />
         <fieldset class="rows">
-            <legend>Items listed to Libris</legend>
+            <legend>[% lt('Items listed to Libris') | html %]</legend>
             <ol>
                 <li>
                     <input type="checkbox" id="include_hidden" name="include_hidden" value="1" [% IF include_hidden %]checked="checked"[% END %] />
-                    <label for="include_hidden" class="radio inline">Include items hidden in the OPAC</label>
-                    <div class="hint">Off by default. Items hidden by OpacHiddenItems, and records suppressed in the OPAC, are left out.</div>
+                    <label for="include_hidden" class="radio inline">[% lt('Include items hidden in the OPAC') | html %]</label>
+                    <div class="hint">[% lt('Off by default. Items hidden by OpacHiddenItems, and records suppressed in the OPAC, are left out.') | html %]</div>
                 </li>
                 <li>
                     <input type="checkbox" id="include_withdrawn" name="include_withdrawn" value="1" [% IF include_withdrawn %]checked="checked"[% END %] />
-                    <label for="include_withdrawn" class="radio inline">Include withdrawn items</label>
-                    <div class="hint">Off by default.</div>
+                    <label for="include_withdrawn" class="radio inline">[% lt('Include withdrawn items') | html %]</label>
+                    <div class="hint">[% lt('Off by default.') | html %]</div>
                 </li>
             </ol>
         </fieldset>
         <fieldset class="action">
-            <button type="submit" class="btn btn-primary">Save configuration</button>
+            <button type="submit" class="btn btn-primary">[% lt('Save configuration') | html %]</button>
         </fieldset>
     </form>
 
-    <h2>Identifier index</h2>
-    <p>Identifiers indexed: <strong>[% indexed_count | html %]</strong></p>
+    <h2>[% lt('Identifier index') | html %]</h2>
+    <p>[% lt('Identifiers indexed:') | html %] <strong>[% indexed_count | html %]</strong></p>
     <form method="post">
         <input type="hidden" name="class" value="[% CLASS | html %]" />
         <input type="hidden" name="method" value="[% METHOD | html %]" />
         [% INCLUDE 'csrf-token.inc' %]
-        <button type="submit" name="cud-rebuild" value="1" class="btn btn-default">Rebuild index</button>
+        <button type="submit" name="cud-rebuild" value="1" class="btn btn-default">[% lt('Rebuild index') | html %]</button>
     </form>
-    <p class="hint">The index is kept up to date when records are added, changed or deleted. Rebuild it after a bulk import that bypassed Koha, or if it seems to be out of step.</p>
+    <p class="hint">[% lt('The index is kept up to date when records are added, changed or deleted. Rebuild it after a bulk import that bypassed Koha, or if it seems to be out of step.') | html %]</p>
 
-    <h2>Keeping the old addresses working</h2>
-    <p>Libris is configured with the old addresses. To answer them from this plugin, add these lines to the OPAC virtual host, then reload Apache:</p>
+    <h2>[% lt('Keeping the old addresses working') | html %]</h2>
+    <p>[% lt('Libris is configured with the old addresses. To answer them from this plugin, add these lines to the OPAC virtual host, then reload Apache:') | html %]</p>
     <pre>RewriteEngine On
 RewriteRule ^/loan-status$ /api/v1/contrib/librisservices/loan-status [PT,QSA]
 RewriteRule ^/redirect-bibitem$ /api/v1/contrib/librisservices/redirect-bibitem [PT,QSA]
 RewriteRule ^/redirect-reserve$ /api/v1/contrib/librisservices/redirect-reserve [PT,QSA]</pre>
-    <p class="hint">Or point Libris at the /api/v1/contrib/librisservices/ addresses directly. Test with a known record before switching over.</p>
+    <p class="hint">[% lt('Or point Libris at the /api/v1/contrib/librisservices/ addresses directly. Test with a known record before switching over.') | html %]</p>
 [% END %]

@@ -22,12 +22,14 @@ use Modern::Perl;
 use base qw(Koha::Plugins::Base);
 
 use C4::Context;
+use C4::Languages;
 use Koha::BackgroundJobs;
 use Koha::DateUtils;
 use Koha::Logger;
 use JSON qw( decode_json );
 use Try::Tiny;
 
+use Koha::Plugin::Com::OpenFifth::LibrisServices::I18N qw( translator );
 use Koha::Plugin::Com::OpenFifth::LibrisServices::Index;
 use Koha::Plugin::Com::OpenFifth::LibrisServices::Settings;
 
@@ -35,12 +37,14 @@ our $VERSION         = '0.0.0';
 our $MINIMUM_VERSION = "25.11.00.000";
 
 our $metadata = {
-    name            => 'Libris Services',
-    namespace       => 'librisservices',
-    author          => 'OpenFifth',
+    name      => 'Libris Services',
+    namespace => 'librisservices',
+    author    => 'OpenFifth',
+
     # Koha's plugin management screen only renders the fields above and below,
     # not 'license', so the licence is also stated in the description.
-    description     => 'Answers Libris loan-status requests and redirects from an identifier index kept by the plugin. Licensed under AGPL-3.0-or-later.',
+    description =>
+        'Answers Libris loan-status requests and redirects from an identifier index kept by the plugin. Licensed under AGPL-3.0-or-later.',
     date_authored   => '2026-12-07',
     date_updated    => '2026-12-07',
     minimum_version => $MINIMUM_VERSION,
@@ -89,6 +93,7 @@ sub configure {
 
     my $template = $self->get_template( { file => 'templates/configure.tt' } );
     $template->param(
+        lt                => $self->_translator,
         include_hidden    => $settings->include_hidden,
         include_withdrawn => $settings->include_withdrawn,
         index_ready       => $settings->index_ready,
@@ -127,9 +132,15 @@ sub after_biblio_action {
             $index->replace_for_biblio( $id, $index->rows_for_biblio($id) );
         }
     } catch {
-        Koha::Logger->get->error( "LibrisServices: could not update the identifier index: $_" );
+        Koha::Logger->get->error("LibrisServices: could not update the identifier index: $_");
     };
     return;
+}
+
+# The staff user's language, for the configuration page
+sub _translator {
+    my ($self) = @_;
+    return translator( C4::Languages::getlanguage( $self->{cgi} ) );
 }
 
 =head2 rebuild_enqueue
@@ -142,8 +153,8 @@ that is already waiting or running is reused.
 sub rebuild_enqueue {
     my ($self) = @_;
     my $pending = Koha::BackgroundJobs->search(
-        { type => 'plugin_librisservices_rebuild', status => [ 'new', 'started' ] },
-        { order_by => { -asc => 'id' }, rows => 1 }
+        { type     => 'plugin_librisservices_rebuild', status => [ 'new', 'started' ] },
+        { order_by => { -asc => 'id' },                rows   => 1 }
     )->next;
     return $pending->id if $pending;
     require Koha::Plugin::Com::OpenFifth::LibrisServices::BackgroundJob::Rebuild;

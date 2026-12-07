@@ -1,17 +1,23 @@
 use Modern::Perl;
 use Test::More;
 use JSON::MaybeXS qw( decode_json );
-use Path::Tiny qw( path );
-use FindBin qw($Bin);
+use Path::Tiny    qw( path );
+use FindBin       qw($Bin);
 
-my $root = path("$Bin/..");
-my $dir  = $root->child('Koha/Plugin/Com/OpenFifth/LibrisServices');
-my $spec = decode_json( $dir->child('api/openapi.json')->slurp_raw );
+my $root       = path("$Bin/..");
+my $dir        = $root->child('Koha/Plugin/Com/OpenFifth/LibrisServices');
+my $spec       = decode_json( $dir->child('api/openapi.json')->slurp_raw );
 my $controller = $dir->child('Controllers/Services.pm')->slurp_utf8;
 
-is_deeply( [ sort keys %{$spec} ], [qw( /loan-status /redirect-bibitem /redirect-reserve )], 'the three routes and nothing else' );
+is_deeply(
+    [ sort keys %{$spec} ], [qw( /loan-status /redirect-bibitem /redirect-reserve )],
+    'the three routes and nothing else'
+);
 
-my %subs = ( '/loan-status' => 'loan_status', '/redirect-bibitem' => 'redirect_bibitem', '/redirect-reserve' => 'redirect_reserve' );
+my %subs = (
+    '/loan-status'      => 'loan_status', '/redirect-bibitem' => 'redirect_bibitem',
+    '/redirect-reserve' => 'redirect_reserve'
+);
 
 for my $path ( sort keys %subs ) {
     my $op = $spec->{$path}{get};
@@ -30,7 +36,10 @@ for my $path ( sort keys %subs ) {
         [qw( bibid branchcode categorycode isbn issn libris_99 libris_bibid libris_isbn libris_issn policy )],
         "$path takes the old parameter names"
     );
-    ok( !( grep { $_->{required} || $_->{in} ne 'query' || $_->{type} ne 'string' } values %params ), "$path parameters are optional strings in the query" );
+    ok(
+        !( grep { $_->{required} || $_->{in} ne 'query' || $_->{type} ne 'string' } values %params ),
+        "$path parameters are optional strings in the query"
+    );
 
     my @expected = $path eq '/loan-status' ? qw( 200 400 404 503 ) : qw( 301 400 404 503 );
     is_deeply( [ sort keys %{ $op->{responses} } ], \@expected, "$path documents its responses" );

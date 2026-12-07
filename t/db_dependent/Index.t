@@ -46,8 +46,11 @@ subtest 'table' => sub {
     plan tests => 5;
     is( $INDEX->table_name, $TABLE, 'table name' );
     my ( undef, $create ) = $dbh->selectrow_array("SHOW CREATE TABLE $TABLE");
-    like( $create, qr/FOREIGN KEY \(`biblionumber`\) REFERENCES `biblio` \(`biblionumber`\) ON DELETE CASCADE/, 'foreign key cascades' );
-    like( $create, qr/KEY `[^`]*` \(`kind`,`value`\)/, 'indexed on (kind, value)' );
+    like(
+        $create, qr/FOREIGN KEY \(`biblionumber`\) REFERENCES `biblio` \(`biblionumber`\) ON DELETE CASCADE/,
+        'foreign key cascades'
+    );
+    like( $create, qr/KEY `[^`]*` \(`kind`,`value`\)/,                           'indexed on (kind, value)' );
     like( $create, qr/`kind` enum\('bibid','libris99','isbn','issn'\) NOT NULL/, 'kind enum' );
     ok( $plugin->install, 'install is idempotent' );
 };
@@ -57,9 +60,12 @@ subtest 'creating a table that exists is not DDL' => sub {
 
     # CREATE TABLE commits the open transaction even when the table exists, and
     # Koha creates the plugin (and so runs install) wherever it is first loaded.
-    my $count = sub { ( $dbh->selectrow_array(q{SELECT COUNT(*) FROM plugin_data WHERE plugin_class = 'Libris::Test::Marker'}) )[0] };
+    my $count = sub {
+        ( $dbh->selectrow_array(q{SELECT COUNT(*) FROM plugin_data WHERE plugin_class = 'Libris::Test::Marker'}) )[0];
+    };
     $schema->storage->txn_begin;
-    $dbh->do(q{INSERT INTO plugin_data (plugin_class, plugin_key, plugin_value) VALUES ('Libris::Test::Marker', 'k', 'v')});
+    $dbh->do(
+        q{INSERT INTO plugin_data (plugin_class, plugin_key, plugin_value) VALUES ('Libris::Test::Marker', 'k', 'v')});
     $INDEX->create_table;
     $schema->storage->txn_rollback;
     is( $count->(), 0, 'what was written before is still rolled back' );
@@ -99,7 +105,10 @@ subtest 'cascade and delete_for_biblio' => sub {
     $INDEX->replace_for_biblio( $n, [ { kind => 'bibid', value => 'Z9' } ] );
     $biblio->delete;
     is( $INDEX->count, $with - 1, 'deleting the biblio removes its rows through the foreign key' );
-    is( $dbh->selectrow_array( "SELECT COUNT(*) FROM $TABLE WHERE biblionumber = ?", undef, $n ), 0, 'none left for it' );
+    is(
+        $dbh->selectrow_array( "SELECT COUNT(*) FROM $TABLE WHERE biblionumber = ?", undef, $n ), 0,
+        'none left for it'
+    );
 };
 
 subtest 'settings' => sub {
@@ -129,7 +138,10 @@ $schema->storage->txn_rollback;
 subtest 'uninstall' => sub {
     plan tests => 2;
     ok( $plugin->uninstall, 'uninstall succeeds' );
-    my ($found) = $dbh->selectrow_array( 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?', undef, $TABLE );
+    my ($found) = $dbh->selectrow_array(
+        'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?', undef,
+        $TABLE
+    );
     is( $found, 0, 'table is dropped' );
     $plugin->install;    # leave the instance usable for the other tests
 };

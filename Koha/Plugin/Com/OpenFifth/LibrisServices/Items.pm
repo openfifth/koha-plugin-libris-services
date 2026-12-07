@@ -7,7 +7,6 @@
 # the Free Software Foundation, either version 3 of the License, or (at your
 # option) any later version. See the LICENSE file for the full text.
 
-
 package Koha::Plugin::Com::OpenFifth::LibrisServices::Items;
 
 use Modern::Perl;
@@ -47,7 +46,9 @@ sub new {
     return bless { settings => $settings }, $class;
 }
 
-sub _split { return grep { length } split /,/, $_[0] // '' }
+sub _split {
+    return grep { length } split /,/, $_[0] // '';
+}
 
 # category => value => label (the OPAC description when there is one)
 sub _labels {
@@ -64,13 +65,13 @@ sub _rules_for {
     my ( $class, $itemtype ) = @_;
     my $rows = Koha::CirculationRules->search(
         {
-            rule_name => [ 'issuelength', 'lengthunit' ],
+            rule_name => [ 'issuelength',             'lengthunit' ],
             -or       => [ { itemtype => $itemtype }, { itemtype => undef } ],
         }
     );
     my %by_key;
     for my $row ( $rows->as_list ) {
-        my %key = map { $_ => $row->$_ // '*' } qw( branchcode categorycode itemtype );
+        my %key  = map { $_ => $row->$_ // '*' } qw( branchcode categorycode itemtype );
         my $rule = $by_key{ join "\0", @key{qw( branchcode categorycode itemtype )} } //= {%key};
         $rule->{ $row->rule_name } = $row->rule_value;
     }
@@ -93,11 +94,11 @@ sub item_hashes {
 
     my $items = Koha::Items->search( { biblionumber => $biblionumber } );
     $items = $items->search( { holdingbranch => \@branches } ) if @branches;
-    $items = $items->search( { withdrawn => 0 } ) unless $settings->include_withdrawn;
-    $items = $items->filter_by_visible_in_opac       unless $settings->include_hidden;
+    $items = $items->search( { withdrawn     => 0 } ) unless $settings->include_withdrawn;
+    $items = $items->filter_by_visible_in_opac unless $settings->include_hidden;
     $items = $items->search( {}, { order_by => 'itemnumber' } );
 
-    my %labels = map { $_ => $self->_labels($_) } qw( LOC LOST DAMAGED NOT_LOAN RESTRICTED );
+    my %labels  = map { $_ => $self->_labels($_) } qw( LOC LOST DAMAGED NOT_LOAN RESTRICTED );
     my $n_holds = Koha::Holds->search( { biblionumber => $biblionumber } )->count;
     my ( %rules, %type_description );
 
@@ -130,13 +131,13 @@ sub item_hashes {
             damaged_label        => $labels{DAMAGED}{ $item->damaged // '' },
             restricted           => $item->restricted,
             restricted_label     => $labels{RESTRICTED}{ $item->restricted // '' },
-            itemtype_description => $type_description{ $effective // '' },
+            itemtype_description => $type_description{ $effective          // '' },
         };
 
         my ( $status, $date_description, $date ) = Koha::Plugin::Com::OpenFifth::LibrisServices::Status::status($plain);
 
         my $holding = $item->holding_branch;
-        my $branch  = $holding ? $holding->branchname // '' : '';
+        my $branch  = $holding ? $holding->branchname       // '' : '';
         my $loc     = $labels{LOC}{ $item->location // '' } // '';
 
         push @result, {

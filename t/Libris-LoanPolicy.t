@@ -22,16 +22,19 @@ sub rule {
 }
 
 subtest 'one length' => sub {
-    is( $text->( [ rule(28) ], {} ), '28 dagar', 'plural days' );
-    is( $text->( [ rule(1) ],  {} ), '1 dag',    'singular day' );
+    is( $text->( [ rule(28) ],                          {} ), '28 dagar',  'plural days' );
+    is( $text->( [ rule(1) ],                           {} ), '1 dag',     'singular day' );
     is( $text->( [ rule( 12, lengthunit => 'hours' ) ], {} ), '12 timmar', 'plural hours' );
-    is( $text->( [ rule( 1,  lengthunit => 'hours' ) ], {} ), '1 timma',   'singular hour' );
-    is( $text->( [ rule(28), rule(28) ], {} ), '28 dagar', 'duplicates collapse' );
+    is( $text->( [ rule( 1, lengthunit => 'hours' ) ],  {} ), '1 timma',   'singular hour' );
+    is( $text->( [ rule(28), rule(28) ],                {} ), '28 dagar',  'duplicates collapse' );
 };
 
 subtest 'several lengths' => sub {
     is( $text->( [ rule(28), rule(14) ], {} ), '14 dagar eller 28 dagar', 'two lengths' );
-    is( $text->( [ rule(7), rule(28), rule(14) ], {} ), '7 dagar, 14 dagar eller 28 dagar', 'numeric order, not string order' );
+    is(
+        $text->( [ rule(7), rule(28), rule(14) ], {} ), '7 dagar, 14 dagar eller 28 dagar',
+        'numeric order, not string order'
+    );
     is(
         $text->( [ rule(14), rule( 12, lengthunit => 'hours' ) ], {} ), '12 timmar eller 14 dagar',
         'hours sort before days when shorter'
@@ -39,10 +42,10 @@ subtest 'several lengths' => sub {
 };
 
 subtest 'nothing applies' => sub {
-    is( $text->( [],                                  {} ), undef, 'no rules' );
-    is( $text->( [ rule(0) ],                         {} ), undef, 'zero length is skipped' );
-    is( $text->( [ rule(undef) ],                     {} ), undef, 'missing length is skipped' );
-    is( $text->( [ rule('') ],                        {} ), undef, 'empty length is skipped' );
+    is( $text->( [],                               {} ),                   undef, 'no rules' );
+    is( $text->( [ rule(0) ],                      {} ),                   undef, 'zero length is skipped' );
+    is( $text->( [ rule(undef) ],                  {} ),                   undef, 'missing length is skipped' );
+    is( $text->( [ rule('') ],                     {} ),                   undef, 'empty length is skipped' );
     is( $text->( [ rule( 28, itemtype => 'BK' ) ], { itemtype => 'CD' } ), undef, 'rule for another item type' );
 };
 
@@ -56,14 +59,14 @@ subtest 'branch narrowing and specificity' => sub {
     my @rules = ( rule( 21, branchcode => 'A' ), rule(28) );
     is( $text->( \@rules, { branchcodes => ['A'] } ), '21 dagar', 'specific branch beats *' );
     is( $text->( \@rules, { branchcodes => ['B'] } ), '28 dagar', 'other branch falls back to *' );
-    is( $text->( \@rules, {} ), '21 dagar eller 28 dagar', 'without branchcodes every branch counts' );
+    is( $text->( \@rules, {} ), '21 dagar eller 28 dagar',        'without branchcodes every branch counts' );
     is( $text->( [ rule( 21, branchcode => 'A' ) ], { branchcodes => ['B'] } ), undef, 'rule for another branch only' );
 };
 
 subtest 'patron category' => sub {
     my @rules = ( rule( 14, categorycode => 'ST' ), rule( 28, categorycode => 'PT' ) );
-    is( $text->( \@rules, {} ), '14 dagar eller 28 dagar', 'all categories without categorycodes' );
-    is( $text->( \@rules, { categorycodes => ['ST'] } ), '14 dagar', 'narrowed to one category' );
+    is( $text->( \@rules,      {} ), '14 dagar eller 28 dagar', 'all categories without categorycodes' );
+    is( $text->( \@rules,      { categorycodes => ['ST'] } ), '14 dagar', 'narrowed to one category' );
     is( $text->( [ rule(28) ], { categorycodes => ['ST'] } ), '28 dagar', '* category matches any' );
 };
 

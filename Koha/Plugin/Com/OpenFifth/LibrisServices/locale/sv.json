@@ -1,0 +1,20 @@
+{
+  "Libris Services": "Libris-tjänster",
+  "Configuration saved.": "Konfigurationen sparades.",
+  "A rebuild of the identifier index has been queued.": "En ombyggnad av identifierarindexet har lagts i kö.",
+  "View job {id}": "Visa jobb {id}",
+  "The identifier index has not been built yet. Until the first rebuild has completed, Libris requests are answered with 503 (try again later). Press \"Rebuild index\" below, and make sure a background job worker is running.": "Identifierarindexet har ännu inte byggts. Tills den första ombyggnaden är klar besvaras Libris-förfrågningar med 503 (försök igen senare). Tryck på ”Bygg om index” nedan och se till att en bakgrundsjobbsprocess körs.",
+  "Items listed to Libris": "Exemplar som visas för Libris",
+  "Include items hidden in the OPAC": "Ta med exemplar som är dolda i OPAC",
+  "Off by default. Items hidden by OpacHiddenItems, and records suppressed in the OPAC, are left out.": "Av som standard. Exemplar som döljs av OpacHiddenItems och poster som är undertryckta i OPAC utelämnas.",
+  "Include withdrawn items": "Ta med utgallrade exemplar",
+  "Off by default.": "Av som standard.",
+  "Save configuration": "Spara konfiguration",
+  "Identifier index": "Identifierarindex",
+  "Identifiers indexed:": "Indexerade identifierare:",
+  "Rebuild index": "Bygg om index",
+  "The index is kept up to date when records are added, changed or deleted. Rebuild it after a bulk import that bypassed Koha, or if it seems to be out of step.": "Indexet hålls uppdaterat när poster läggs till, ändras eller tas bort. Bygg om det efter en massimport som gick förbi Koha, eller om det verkar ha hamnat ur synk.",
+  "Keeping the old addresses working": "Låt de gamla adresserna fortsätta fungera",
+  "Libris is configured with the old addresses. To answer them from this plugin, add these lines to the OPAC virtual host, then reload Apache:": "Libris är inställt på de gamla adresserna. För att besvara dem från det här pluginet, lägg till de här raderna i OPAC:s virtuella värd och ladda sedan om Apache:",
+  "Or point Libris at the /api/v1/contrib/librisservices/ addresses directly. Test with a known record before switching over.": "Eller peka Libris direkt på adresserna under /api/v1/contrib/librisservices/. Testa med en känd post innan du byter."
+}

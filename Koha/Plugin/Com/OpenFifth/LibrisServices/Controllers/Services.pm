@@ -7,7 +7,6 @@
 # the Free Software Foundation, either version 3 of the License, or (at your
 # option) any later version. See the LICENSE file for the full text.
 
-
 package Koha::Plugin::Com::OpenFifth::LibrisServices::Controllers::Services;
 
 use Modern::Perl;
@@ -98,7 +97,10 @@ sub loan_status {
     my $q     = $c->req->query_params;
     my $items = Koha::Plugin::Com::OpenFifth::LibrisServices::Items->new($settings)->item_hashes(
         $biblionumber,
-        { branchcode => $q->param('branchcode'), categorycode => $q->param('categorycode'), policy => $q->param('policy') }
+        {
+            branchcode => $q->param('branchcode'), categorycode => $q->param('categorycode'),
+            policy     => $q->param('policy')
+        }
     );
 
     # render() returns UTF-8 bytes already carrying their declaration
@@ -114,8 +116,8 @@ C<GET /api/v1/contrib/librisservices/redirect-bibitem>
 =cut
 
 sub redirect_bibitem {
-    my $c = shift->openapi->valid_input or return;
-    my ($biblionumber) = _find($c) or return;
+    my $c              = shift->openapi->valid_input or return;
+    my ($biblionumber) = _find($c)                   or return;
     return _redirect( $c, "/bib/$biblionumber" );
 }
 
@@ -126,8 +128,8 @@ C<GET /api/v1/contrib/librisservices/redirect-reserve>
 =cut
 
 sub redirect_reserve {
-    my $c = shift->openapi->valid_input or return;
-    my ($biblionumber) = _find($c) or return;
+    my $c              = shift->openapi->valid_input or return;
+    my ($biblionumber) = _find($c)                   or return;
     return _redirect( $c, "/cgi-bin/koha/opac-reserve.pl?biblionumber=$biblionumber" );
 }
 

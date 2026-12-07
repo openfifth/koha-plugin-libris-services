@@ -87,8 +87,7 @@ sub write_file {
 # A believable key body (random base64, wrapped like a PEM file)
 my $BODY = join "\n", map {
     join '',
-        map { ( 'A' .. 'Z', 'a' .. 'z', 0 .. 9 )[ rand 62 ] }
-        1 .. 64
+        map { ( 'A' .. 'Z', 'a' .. 'z', 0 .. 9 )[ rand 62 ] } 1 .. 64
 } 1 .. 6;
 my $FAKE_KEY  = "-----BEGIN PRIVATE KEY-----\n$BODY\n-----END PRIVATE KEY-----\n";
 my $FAKE_CERT = "-----BEGIN CERTIFICATE-----\n$BODY\n$BODY\n-----END CERTIFICATE-----\n";

@@ -44,8 +44,8 @@ sub _isbn10_valid {
 
 sub _isbn13_check {
     my ($twelve) = @_;
-    my $sum = 0;
-    my $i   = 0;
+    my $sum      = 0;
+    my $i        = 0;
     for my $c ( split //, $twelve ) {
         $sum += $c * ( $i++ % 2 ? 3 : 1 );
     }
@@ -60,9 +60,9 @@ sub _isbn10_to_13 {
 
 sub _isbn13_to_10 {
     my ($thirteen) = @_;
-    my $nine = substr( $thirteen, 3, 9 );
-    my $sum  = 0;
-    my $w    = 10;
+    my $nine       = substr( $thirteen, 3, 9 );
+    my $sum        = 0;
+    my $w          = 10;
     $sum += $_ * $w-- for split //, $nine;
     my $check = ( 11 - $sum % 11 ) % 11;
     return $nine . ( $check == 10 ? 'X' : $check );
@@ -84,7 +84,7 @@ sub isbn_forms {
     my ($first) = $raw =~ /(\d[\d\- ]*[\dXx])/;
     return [] unless defined $first;
     ( my $s = uc $first ) =~ s/[^0-9X]//g;
-    return [] unless $s =~ /\d/;
+    return [] unless $s   =~ /\d/;
 
     if ( length $s == 10 && _isbn10_valid($s) ) {
         return _uniq( $s, _isbn10_to_13($s) );

@@ -48,7 +48,9 @@ sub _label {
     my ($rule) = @_;
     my $n      = $rule->{issuelength};
     my $plural = $n != 1;
-    return "$n " . ( ( $rule->{lengthunit} // '' ) eq 'days' ? ( $plural ? 'dagar' : 'dag' ) : ( $plural ? 'timmar' : 'timma' ) );
+    return "$n "
+        . (
+        ( $rule->{lengthunit} // '' ) eq 'days' ? ( $plural ? 'dagar' : 'dag' ) : ( $plural ? 'timmar' : 'timma' ) );
 }
 
 sub loan_text {
@@ -60,8 +62,8 @@ sub loan_text {
 
     my @r = grep { $_->{issuelength} } @{$rules};
     @r = grep { defined $itemtype ? _any_of( $_->{itemtype}, [$itemtype] ) : 1 } @r;
-    @r = grep { _any_of( $_->{categorycode} // '*', $cats ) } @r if $cats && @{$cats};
-    @r = grep { _any_of( $_->{branchcode} // '*',   $branches ) } @r if $branches && @{$branches};
+    @r = grep { _any_of( $_->{categorycode} // '*', $cats ) } @r     if $cats     && @{$cats};
+    @r = grep { _any_of( $_->{branchcode}   // '*', $branches ) } @r if $branches && @{$branches};
 
     @r = grep { ( $_->{itemtype} // '*' ) ne '*' } @r if grep { ( $_->{itemtype} // '*' ) ne '*' } @r;
     if ( $branches && @{$branches} ) {

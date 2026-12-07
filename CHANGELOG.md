@@ -14,6 +14,12 @@ along with the comparison links — do not edit the heading or the links by hand
 
 ### Added
 
-- Initial scaffold from `koha-plugin-template`.
+- Loan-status, redirect-to-record and redirect-to-hold routes for Libris under `/api/v1/contrib/librisservices/`, replacing the KohaServices Plack apps.
+- An identifier index kept by the plugin (Libris id and Libris 99 number from fields 001/003, ISBN in both forms, ISSN with and without the hyphen), updated when records change and rebuilt by a background job. The routes answer 503 until the first rebuild has completed.
+- Loan lengths from circulation rules in `Loan_Policy` ("28 dagar", "14 dagar eller 28 dagar").
+- Settings to include items hidden in the OPAC and withdrawn items, both off by default.
+- A configuration page, in English and Swedish, with a rebuild button and the Apache rewrite lines for the old addresses.
+- `misc/compare-with-old.sh` and a parity test, for moving from the old services.
+- English and Swedish READMEs.
 
 [Unreleased]: https://github.com/openfifth/koha-plugin-libris-services/compare/v0.0.0...HEAD

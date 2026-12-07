@@ -58,15 +58,15 @@ sub status {
     my ($item) = @_;
     my $reserved = _reserved($item);
 
-    return ( ON_LOAN . $reserved, RETURN_DATE, _date( $item->{date_due} ) ) if defined $item->{date_due};
-    return ( $item->{notloan_label}, '', '' ) if $item->{notforloan} && defined $item->{notloan_label};
+    return ( ON_LOAN . $reserved,    RETURN_DATE, _date( $item->{date_due} ) ) if defined $item->{date_due};
+    return ( $item->{notloan_label}, '',          '' ) if $item->{notforloan} && defined $item->{notloan_label};
     if ( $item->{itemlost} && defined $item->{lost_label} ) {
         return ( $item->{lost_label}, LOST_DATE, _date( $item->{itemlost_on} ) ) if defined $item->{itemlost_on};
-        return ( $item->{lost_label}, '', '' );
+        return ( $item->{lost_label}, '',        '' );
     }
     return ( $item->{damaged_label}, '', '' ) if $item->{damaged} && defined $item->{damaged_label};
-    return ( $reserved, '', '' ) if $reserved ne '';
-    return ( AVAILABLE, '', '' );
+    return ( $reserved,              '', '' ) if $reserved ne '';
+    return ( AVAILABLE,              '', '' );
 }
 
 =head2 loan_policy
@@ -79,8 +79,8 @@ sub loan_policy {
     my ( $item, $opts ) = @_;
     $opts //= {};
 
-    return $item->{notloan_label}     if $item->{notforloan} && defined $item->{notloan_label};
-    return $item->{restricted_label}  if $item->{restricted} && defined $item->{restricted_label};
+    return $item->{notloan_label}    if $item->{notforloan} && defined $item->{notloan_label};
+    return $item->{restricted_label} if $item->{restricted} && defined $item->{restricted_label};
     return $item->{itemtype_description}
         if defined $opts->{policy} && $opts->{policy} eq 'itemtype' && defined $item->{itemtype_description};
     return $opts->{loan_text} if defined $opts->{loan_text};

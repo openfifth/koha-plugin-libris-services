@@ -52,7 +52,11 @@ my $lib  = $builder->build_object( { class => 'Koha::Libraries', value => { bran
 my $lib2 = $builder->build_object( { class => 'Koha::Libraries', value => { branchname => 'Filialen' } } );
 my $type = $builder->build_object( { class => 'Koha::ItemTypes' } );
 Koha::CirculationRules->set_rules(
-    { categorycode => undef, itemtype => $type->itemtype, branchcode => undef, rules => { issuelength => 28, lengthunit => 'days' } } );
+    {
+        categorycode => undef, itemtype => $type->itemtype, branchcode => undef,
+        rules        => { issuelength => 28, lengthunit => 'days' }
+    }
+);
 
 sub add_biblio {
     my (%o) = @_;
@@ -66,7 +70,12 @@ sub add_biblio {
 
 sub add_item {
     my ( $n, %o ) = @_;
-    return $builder->build_sample_item( { biblionumber => $n, library => $lib->branchcode, itype => $type->itemtype, withdrawn => 0, itemlost => 0, damaged => 0, notforloan => 0, restricted => 0, location => undef, %o } );
+    return $builder->build_sample_item(
+        {
+            biblionumber => $n, library    => $lib->branchcode, itype => $type->itemtype, withdrawn => 0, itemlost => 0,
+            damaged      => 0,  notforloan => 0,                restricted => 0,          location  => undef, %o
+        }
+    );
 }
 
 sub xml_of {
@@ -80,23 +89,25 @@ add_item( $A, itemcallnumber => 'Hc.02', library => $lib2->branchcode );
 
 subtest 'the routes are open and registered' => sub {
     plan tests => 3;
-    $t->get_ok("$BASE/loan-status?bibid=7772001")->status_is( 200, 'anonymous request answered' )->content_type_like( qr{^application/xml}, 'as XML' );
+    $t->get_ok("$BASE/loan-status?bibid=7772001")
+        ->status_is( 200, 'anonymous request answered' )
+        ->content_type_like( qr{^application/xml}, 'as XML' );
 };
 
 subtest 'loan-status' => sub {
     plan tests => 11;
     $t->get_ok("$BASE/loan-status?bibid=7772001")->status_is(200);
-    like( $t->tx->res->headers->content_type, qr/charset=UTF-8/i, 'declared as UTF-8' );
+    like( $t->tx->res->headers->content_type, qr/charset=UTF-8/i,             'declared as UTF-8' );
     like( $t->tx->res->body, qr/\A<\?xml version="1\.0" encoding="UTF-8"\?>/, 'with the UTF-8 declaration' );
     my $root  = xml_of();
     my @items = $root->findnodes('Item');
-    is( scalar @items, 2, 'two items' );
-    is( $items[0]->findvalue('Item_No'), '1', 'numbered from 1' );
-    is( $items[1]->findvalue('Item_No'), '2', 'and 2' );
-    is( $items[0]->findvalue('Call_No'), 'Hc.01', 'call number' );
-    is( $items[0]->findvalue('Status'),  'Tillgänglig', 'Swedish characters survive a round trip' );
-    is( $items[0]->findvalue('Location'), 'Stadsbiblioteket', 'location' );
-    is( $items[0]->findvalue('Loan_Policy'), '28 dagar', 'loan policy' );
+    is( scalar @items,                       2,                  'two items' );
+    is( $items[0]->findvalue('Item_No'),     '1',                'numbered from 1' );
+    is( $items[1]->findvalue('Item_No'),     '2',                'and 2' );
+    is( $items[0]->findvalue('Call_No'),     'Hc.01',            'call number' );
+    is( $items[0]->findvalue('Status'),      'Tillgänglig',      'Swedish characters survive a round trip' );
+    is( $items[0]->findvalue('Location'),    'Stadsbiblioteket', 'location' );
+    is( $items[0]->findvalue('Loan_Policy'), '28 dagar',         'loan policy' );
 };
 
 subtest 'aliases and the other identifiers' => sub {
@@ -119,7 +130,10 @@ subtest 'no items listed' => sub {
     my $w = add_biblio( f001 => '7772003' );
     add_item( $w, withdrawn => 1 );
     $t->get_ok("$BASE/loan-status?bibid=7772003")->status_is(200);
-    is( xml_of()->childNodes->size, 0, 'a matched record whose items are all left out gives an empty Item_Information' );
+    is(
+        xml_of()->childNodes->size, 0,
+        'a matched record whose items are all left out gives an empty Item_Information'
+    );
 };
 
 subtest 'bad requests and no match' => sub {
@@ -136,24 +150,30 @@ subtest 'redirects' => sub {
     plan tests => 10;
     t::lib::Mocks::mock_preference( 'OPACBaseURL', '' );
     $t->get_ok("$BASE/redirect-bibitem?bibid=7772001")->status_is(301)->header_is( Location => "/bib/$A" );
-    $t->get_ok("$BASE/redirect-reserve?bibid=7772001")->status_is(301)->header_is( Location => "/cgi-bin/koha/opac-reserve.pl?biblionumber=$A" );
+    $t->get_ok("$BASE/redirect-reserve?bibid=7772001")
+        ->status_is(301)
+        ->header_is( Location => "/cgi-bin/koha/opac-reserve.pl?biblionumber=$A" );
     t::lib::Mocks::mock_preference( 'OPACBaseURL', 'https://katalog.example.org/' );
     $t->get_ok("$BASE/redirect-bibitem?bibid=7772001")->header_is( Location => "https://katalog.example.org/bib/$A" );
-    $t->get_ok("$BASE/redirect-reserve?bibid=7772001")->header_is( Location => "https://katalog.example.org/cgi-bin/koha/opac-reserve.pl?biblionumber=$A" );
+    $t->get_ok("$BASE/redirect-reserve?bibid=7772001")
+        ->header_is( Location => "https://katalog.example.org/cgi-bin/koha/opac-reserve.pl?biblionumber=$A" );
 };
 
 subtest 'hostile input is inert' => sub {
     plan tests => 5;
     $t->get_ok( "$BASE/loan-status?bibid=7772001&branchcode=" . "X'%3B%20DROP%20TABLE%20items%3B--" )->status_is(200);
     is( xml_of()->childNodes->size, 0, 'a hostile branchcode matches nothing' );
-    $t->get_ok("$BASE/loan-status?bibid=%22%3E%3Cscript%3E")->status_is( 404, 'markup in an identifier is only a miss' );
+    $t->get_ok("$BASE/loan-status?bibid=%22%3E%3Cscript%3E")
+        ->status_is( 404, 'markup in an identifier is only a miss' );
 };
 
 subtest 'not ready until the first rebuild has completed' => sub {
     plan tests => 9;
     $settings->mark_index_ready(0);
     for my $route (qw( loan-status redirect-bibitem redirect-reserve )) {
-        $t->get_ok("$BASE/$route?bibid=7772001")->status_is( 503, "$route answers 503" )->header_is( 'Retry-After' => 300, 'with Retry-After' );
+        $t->get_ok("$BASE/$route?bibid=7772001")
+            ->status_is( 503, "$route answers 503" )
+            ->header_is( 'Retry-After' => 300, 'with Retry-After' );
     }
     $settings->mark_index_ready(1);
 };

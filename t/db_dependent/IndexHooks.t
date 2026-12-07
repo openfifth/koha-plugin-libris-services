@@ -84,7 +84,10 @@ sub add { my ($n) = AddBiblio( record(@_), '' ); return $n }
 
 sub rows_for {
     my ($n) = @_;
-    return $dbh->selectall_arrayref( "SELECT kind, value FROM $TABLE WHERE biblionumber = ? ORDER BY kind, value", { Slice => {} }, $n );
+    return $dbh->selectall_arrayref(
+        "SELECT kind, value FROM $TABLE WHERE biblionumber = ? ORDER BY kind, value",
+        { Slice => {} }, $n
+    );
 }
 
 my $A;
@@ -103,10 +106,10 @@ subtest 'create indexes the record' => sub {
         ],
         'rows written by after_biblio_action'
     );
-    is( $INDEX->find( { bibid => '7771001' } ),                 $A, 'found by bibid' );
-    is( $INDEX->find( { isbn  => '9780306406157' } ),           $A, 'found by ISBN-13' );
-    is( $INDEX->find( { isbn  => '0-306-40615-2' } ),           $A, 'found by hyphenated ISBN-10' );
-    is( $INDEX->find( { issn  => '12345679' } ),                $A, 'found by ISSN without hyphen' );
+    is( $INDEX->find( { bibid => '7771001' } ),                    $A, 'found by bibid' );
+    is( $INDEX->find( { isbn  => '9780306406157' } ),              $A, 'found by ISBN-13' );
+    is( $INDEX->find( { isbn  => '0-306-40615-2' } ),              $A, 'found by hyphenated ISBN-10' );
+    is( $INDEX->find( { issn  => '12345679' } ),                   $A, 'found by ISSN without hyphen' );
     is( $INDEX->find( { bibid => '7771001', isbn => 'nothing' } ), $A, 'extra unmatched parameters do not matter' );
 };
 
@@ -123,11 +126,14 @@ subtest 'libris_99 and foreign 003' => sub {
 subtest 'modify replaces the rows' => sub {
     plan tests => 4;
     my $before = scalar @{ rows_for($A) };
-    ModBiblio( record( f001 => '7771002', f003 => 'SELIBR', f020 => ['0-306-40615-2'], f022 => ['1234-5679'] ), $A, '' );
-    is( $INDEX->find( { bibid => '7771001' } ), undef, 'old bibid is gone' );
-    is( $INDEX->find( { bibid => '7771002' } ), $A,    'new bibid is found' );
-    is( scalar @{ rows_for($A) }, $before, 'no duplicate rows' );
-    is( $INDEX->find( { isbn => '0306406152' } ), $A, 'unchanged identifiers still found' );
+    ModBiblio(
+        record( f001 => '7771002', f003 => 'SELIBR', f020 => ['0-306-40615-2'], f022 => ['1234-5679'] ), $A,
+        ''
+    );
+    is( $INDEX->find( { bibid => '7771001' } ),   undef,   'old bibid is gone' );
+    is( $INDEX->find( { bibid => '7771002' } ),   $A,      'new bibid is found' );
+    is( scalar @{ rows_for($A) },                 $before, 'no duplicate rows' );
+    is( $INDEX->find( { isbn => '0306406152' } ), $A,      'unchanged identifiers still found' );
 };
 
 subtest 'delete removes the rows' => sub {
@@ -155,7 +161,7 @@ subtest 'priority bibid, libris_99, isbn, issn' => sub {
     is( $INDEX->find( { bibid => 'nomatch', isbn => '9781503280786' } ), $byisbn, 'falls through to isbn' );
     my $byissn = add( f022 => ['2049-3630'] );
     is( $INDEX->find( { isbn => 'nomatch1234', issn => '2049-3630' } ), $byissn, 'falls through to issn' );
-    is( $INDEX->find( {} ), undef, 'no parameters finds nothing' );
+    is( $INDEX->find( {} ),                                             undef,   'no parameters finds nothing' );
 };
 
 subtest 'rebuild_all' => sub {
@@ -198,27 +204,32 @@ subtest 'a rebuild survives lock conflicts and bad records' => sub {
     my $logger = Test::MockModule->new('Koha::Logger');
     $logger->mock( get => sub { return bless {}, 'LibrisTestLogger' } );
     no warnings 'once';
-    local *LibrisTestLogger::AUTOLOAD = sub { our $AUTOLOAD; push @logged, $AUTOLOAD if $AUTOLOAD =~ /::(error|warn)$/; return };
-    local *LibrisTestLogger::DESTROY  = sub { };
+    local *LibrisTestLogger::AUTOLOAD =
+        sub { our $AUTOLOAD; push @logged, $AUTOLOAD if $AUTOLOAD =~ /::(error|warn)$/; return };
+    local *LibrisTestLogger::DESTROY = sub { };
 
     $dbh->do("DELETE FROM $TABLE");
     my $result = $INDEX->rebuild_all;
     is( $INDEX->find( { bibid => '7771002' } ), $A, 'a record that hit a deadlock once is retried and indexed' );
-    is( $attempts{$A}, 2, 'after one retry' );
+    is( $attempts{$A},                          2,  'after one retry' );
     is_deeply( $result->{failed}, [], 'nothing is reported as failed' );
     ok( $result->{indexed} > 1, 'and the whole catalogue was indexed' );
 
-    my ($other) = grep { $_ != $A } @{ $dbh->selectcol_arrayref('SELECT biblionumber FROM biblio ORDER BY biblionumber LIMIT 5') };
-    %attempts = ();
+    my ($other) = grep { $_ != $A }
+        @{ $dbh->selectcol_arrayref('SELECT biblionumber FROM biblio ORDER BY biblionumber LIMIT 5') };
+    %attempts    = ();
     %always_fail = ( $other => 1 );
-    @logged = ();
+    @logged      = ();
     $dbh->do("DELETE FROM $TABLE");
     $result = $INDEX->rebuild_all;
     is_deeply( $result->{failed}, [$other], 'a record that keeps failing is reported' );
-    is( $attempts{$other}, 3, 'after three attempts' );
+    is( $attempts{$other},                      3,  'after three attempts' );
     is( $INDEX->find( { bibid => '7771002' } ), $A, 'and the others were still indexed' );
     ok( scalar @logged, 'the failure was logged' );
-    ok( Koha::Plugin::Com::OpenFifth::LibrisServices::Settings->new( $CLASS->new )->index_ready, 'the index is still marked ready' );
+    ok(
+        Koha::Plugin::Com::OpenFifth::LibrisServices::Settings->new( $CLASS->new )->index_ready,
+        'the index is still marked ready'
+    );
 };
 
 subtest 'rebuild job' => sub {
@@ -235,8 +246,8 @@ subtest 'rebuild job' => sub {
     $dbh->do("DELETE FROM $TABLE");
     $job->process( { job_id => $id } );
     $job = Koha::BackgroundJobs->find($id);
-    is( $job->status, 'finished', 'processing finishes the job' );
-    is( $INDEX->find( { bibid => '7771002' } ), $A, 'the index was rebuilt' );
+    is( $job->status,                           'finished', 'processing finishes the job' );
+    is( $INDEX->find( { bibid => '7771002' } ), $A,         'the index was rebuilt' );
     ok( $settings->index_ready, 'and marked ready' );
     isnt( $plugin->rebuild_enqueue, $id, 'a finished job no longer blocks a new one' );
 };
@@ -247,13 +258,14 @@ subtest 'a failure in the index never aborts cataloguing' => sub {
     my $logger = Test::MockModule->new('Koha::Logger');
     $logger->mock( get => sub { return bless {}, 'LibrisTestLogger' } );
     no warnings 'once';
-    local *LibrisTestLogger::AUTOLOAD = sub { our $AUTOLOAD; push @logged, $AUTOLOAD if $AUTOLOAD =~ /::(error|warn)$/; return };
-    local *LibrisTestLogger::DESTROY  = sub { };
+    local *LibrisTestLogger::AUTOLOAD =
+        sub { our $AUTOLOAD; push @logged, $AUTOLOAD if $AUTOLOAD =~ /::(error|warn)$/; return };
+    local *LibrisTestLogger::DESTROY = sub { };
 
     my $index = Test::MockModule->new($INDEX);
     $index->mock( replace_for_biblio => sub { die "index is broken\n" } );
     my $n = eval { add( f001 => '7771020', f003 => 'SELIBR' ) };
-    ok( $n, 'the biblio was still created' );
+    ok( $n,             'the biblio was still created' );
     ok( scalar @logged, 'and the failure was logged' );
 };
 

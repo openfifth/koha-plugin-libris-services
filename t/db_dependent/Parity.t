@@ -50,10 +50,15 @@ for my $av (
     [ 'RESTRICTED', '1',     'Begränsad', undef ],
     )
 {
-    $builder->build_object( { class => 'Koha::AuthorisedValues', value => { category => $av->[0], authorised_value => $av->[1], lib => $av->[2], lib_opac => $av->[3] } } );
+    $builder->build_object(
+        {
+            class => 'Koha::AuthorisedValues',
+            value => { category => $av->[0], authorised_value => $av->[1], lib => $av->[2], lib_opac => $av->[3] }
+        }
+    );
 }
 
-my $lib    = $builder->build_object( { class => 'Koha::Libraries', value => { branchname => 'Stadsbiblioteket' } } );
+my $lib    = $builder->build_object( { class => 'Koha::Libraries', value => { branchname  => 'Stadsbiblioteket' } } );
 my $type   = $builder->build_object( { class => 'Koha::ItemTypes', value => { description => 'Bok' } } );
 my $patron = $builder->build_object( { class => 'Koha::Patrons' } );
 
@@ -61,9 +66,9 @@ sub item {
     my ( $biblio, %o ) = @_;
     return $builder->build_sample_item(
         {
-            biblionumber => $biblio->biblionumber, library => $lib->branchcode, itype => $type->itemtype,
+            biblionumber   => $biblio->biblionumber, library => $lib->branchcode, itype => $type->itemtype,
             itemcallnumber => 'Hc.01', location => 'SHELF',
-            withdrawn => 0, itemlost => 0, damaged => 0, notforloan => 0, restricted => 0,
+            withdrawn      => 0,       itemlost => 0, damaged => 0, notforloan => 0, restricted => 0,
             %o,
         }
     );
@@ -71,33 +76,52 @@ sub item {
 
 sub on_loan {
     my ($item) = @_;
-    $builder->build_object( { class => 'Koha::Checkouts', value => { itemnumber => $item->itemnumber, borrowernumber => $patron->borrowernumber, date_due => '2026-12-24 23:59:00' } } );
+    $builder->build_object(
+        {
+            class => 'Koha::Checkouts',
+            value => {
+                itemnumber => $item->itemnumber, borrowernumber => $patron->borrowernumber,
+                date_due   => '2026-12-24 23:59:00'
+            }
+        }
+    );
 }
 
 # [ label, item, Status, Status_Date_Description, Status_Date, Loan_Policy ]
 my ( @quiet, @held );
 
-my $quiet = $builder->build_sample_biblio;
+my $quiet  = $builder->build_sample_biblio;
 my $loaned = item($quiet);
 on_loan($loaned);
 push @quiet,
-    [ 'on loan',                 $loaned,                                                                  'Utlånad',        'Åter: ',         '2026-12-24', 'Lånas ut' ],
-    [ 'lost with a date',        item( $quiet, itemlost => 1, itemlost_on => '2026-11-01 10:00:00' ),      'Saknad',         'Förlorad den: ', '2026-11-01', 'Lånas ut' ],
-    [ 'lost without a date',     item( $quiet, itemlost => 1 ),                                            'Saknad',         '',               '',           'Lånas ut' ],
-    [ 'damaged',                 item( $quiet, damaged => 1 ),                                             'Skadad',         '',               '',           'Lånas ut' ],
-    [ 'not for loan',            item( $quiet, notforloan => 1 ),                                          'Endast läsesal', '',               '',           'Endast läsesal' ],
-    [ 'restricted',              item( $quiet, restricted => 1 ),                                          'Tillgänglig',    '',               '',           'Begränsad' ],
-    [ 'available',               item($quiet),                                                             'Tillgänglig',    '',               '',           'Lånas ut' ],
-    [ 'withdrawn (setting on)',  item( $quiet, withdrawn => 1 ),                                           'Tillgänglig',    '',               '',           'Lånas ut' ];
+    [ 'on loan', $loaned, 'Utlånad', 'Åter: ', '2026-12-24', 'Lånas ut' ],
+    [
+    'lost with a date', item( $quiet, itemlost => 1, itemlost_on => '2026-11-01 10:00:00' ), 'Saknad',
+    'Förlorad den: ',   '2026-11-01',                                                        'Lånas ut'
+    ],
+    [ 'lost without a date',    item( $quiet, itemlost => 1 ),   'Saknad',         '', '', 'Lånas ut' ],
+    [ 'damaged',                item( $quiet, damaged => 1 ),    'Skadad',         '', '', 'Lånas ut' ],
+    [ 'not for loan',           item( $quiet, notforloan => 1 ), 'Endast läsesal', '', '', 'Endast läsesal' ],
+    [ 'restricted',             item( $quiet, restricted => 1 ), 'Tillgänglig',    '', '', 'Begränsad' ],
+    [ 'available',              item($quiet), 'Tillgänglig', '', '', 'Lånas ut' ],
+    [ 'withdrawn (setting on)', item( $quiet, withdrawn => 1 ), 'Tillgänglig', '', '', 'Lånas ut' ];
 
-my $busy = $builder->build_sample_biblio;
+my $busy        = $builder->build_sample_biblio;
 my $busy_loaned = item($busy);
 on_loan($busy_loaned);
 my $busy_free = item($busy);
-$builder->build_object( { class => 'Koha::Holds', value => { biblionumber => $busy->biblionumber, borrowernumber => $patron->borrowernumber } } );
+$builder->build_object(
+    {
+        class => 'Koha::Holds',
+        value => { biblionumber => $busy->biblionumber, borrowernumber => $patron->borrowernumber }
+    }
+);
 push @held,
-    [ 'on loan, one hold on the biblio', $busy_loaned, 'Utlånad reserverad med 1 på kö.', 'Åter: ', '2026-12-24', 'Lånas ut' ],
-    [ 'available, one hold on the biblio', $busy_free, ' reserverad med 1 på kö.',         '',        '',           'Lånas ut' ];
+    [
+    'on loan, one hold on the biblio', $busy_loaned, 'Utlånad reserverad med 1 på kö.', 'Åter: ', '2026-12-24',
+    'Lånas ut'
+    ],
+    [ 'available, one hold on the biblio', $busy_free, ' reserverad med 1 på kö.', '', '', 'Lånas ut' ];
 
 sub check {
     my ( $biblio, $cases ) = @_;
@@ -124,7 +148,7 @@ subtest 'a biblio with a hold' => sub {
 
 subtest 'policy=itemtype' => sub {
     plan tests => 1;
-    my $h = $items->item_hashes( $quiet->biblionumber, { policy => 'itemtype' } );
+    my $h      = $items->item_hashes( $quiet->biblionumber, { policy => 'itemtype' } );
     my %policy = map { $_->{UniqueItemId} => $_->{Loan_Policy} } @{$h};
     is_deeply(
         [ map { $policy{ $_->[1]->itemnumber } } @quiet ],

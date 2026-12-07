@@ -57,9 +57,9 @@ sub process {
         my @failed = @{ $result->{failed} };
         $self->finish(
             {
-                indexed       => $result->{indexed},
-                failed_count  => scalar @failed,
-                failed        => [ @failed[ 0 .. ( $#failed > 99 ? 99 : $#failed ) ] ],    # the first hundred, for the job report
+                indexed      => $result->{indexed},
+                failed_count => scalar @failed,
+                failed => [ @failed[ 0 .. ( $#failed > 99 ? 99 : $#failed ) ] ], # the first hundred, for the job report
             }
         );
     } catch {

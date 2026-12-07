@@ -82,7 +82,7 @@ sub drop_table {
 
 sub count {
     my ($class) = @_;
-    my ($n) = C4::Context->dbh->selectrow_array( sprintf 'SELECT COUNT(*) FROM `%s`', TABLE );
+    my ($n)     = C4::Context->dbh->selectrow_array( sprintf 'SELECT COUNT(*) FROM `%s`', TABLE );
     return $n;
 }
 
@@ -120,10 +120,13 @@ biblio or its record cannot be read.
 sub rows_for_biblio {
     my ( $class, $biblionumber ) = @_;
     my $biblio = Koha::Biblios->find($biblionumber) or return [];
-    my $record = try { $biblio->metadata->record } or return [];
+    my $record = try { $biblio->metadata->record }  or return [];
 
     my $data = sub { my $f = $record->field( $_[0] ); return $f ? $f->data : undef };
-    my @f020 = map { my $f = $_; map { $_->[1] } grep { $_->[0] =~ /^[az]$/ } $f->subfields } $record->field('020');
+    my @f020 = map {
+        my $f = $_;
+        map { $_->[1] } grep { $_->[0] =~ /^[az]$/ } $f->subfields
+    } $record->field('020');
     my @f022 = map { $_->subfield('a') // () } $record->field('022');
 
     return rows_from_fields( { f001 => $data->('001'), f003 => $data->('003'), f020 => \@f020, f022 => \@f022 } );
@@ -141,7 +144,7 @@ are expanded to every stored form first.
 
 sub find {
     my ( $class, $params ) = @_;
-    my $trim = sub { defined $_[0] ? $_[0] =~ s/^\s+|\s+$//gr : undef };
+    my $trim  = sub { defined $_[0] ? $_[0] =~ s/^\s+|\s+$//gr : undef };
     my @tries = (
         [ bibid    => [ grep { defined && length } $trim->( $params->{bibid} ) ] ],
         [ libris99 => [ grep { defined && length } $trim->( $params->{libris_99} ) ] ],
@@ -170,7 +173,7 @@ The number of biblios, used as the size of a rebuild job.
 
 sub biblio_count {
     my ($class) = @_;
-    my ($n) = C4::Context->dbh->selectrow_array('SELECT COUNT(*) FROM biblio');
+    my ($n)     = C4::Context->dbh->selectrow_array('SELECT COUNT(*) FROM biblio');
     return $n;
 }
 
@@ -200,7 +203,8 @@ sub _reindex_biblio {
         return 1 unless defined $error;
 
         my $retry = $attempt < $ATTEMPTS && $error =~ /deadlock|lock wait timeout/i;
-        Koha::Logger->get->error("LibrisServices: could not index biblio $biblionumber (attempt $attempt): $error") unless $retry;
+        Koha::Logger->get->error("LibrisServices: could not index biblio $biblionumber (attempt $attempt): $error")
+            unless $retry;
         return 0 unless $retry;
         usleep( 200_000 * $attempt );
     }
@@ -217,7 +221,10 @@ sub rebuild_all {
     my @failed;
 
     while (1) {
-        my $ids = $dbh->selectcol_arrayref( 'SELECT biblionumber FROM biblio WHERE biblionumber > ? ORDER BY biblionumber LIMIT ?', undef, $last, $BATCH_SIZE );
+        my $ids = $dbh->selectcol_arrayref(
+            'SELECT biblionumber FROM biblio WHERE biblionumber > ? ORDER BY biblionumber LIMIT ?', undef, $last,
+            $BATCH_SIZE
+        );
         last unless @{$ids};
         $class->_reindex_biblio($_) or push @failed, $_ for @{$ids};
         $last = $ids->[-1];
@@ -227,7 +234,8 @@ sub rebuild_all {
     }
 
     require Koha::Plugin::Com::OpenFifth::LibrisServices;
-    Koha::Plugin::Com::OpenFifth::LibrisServices::Settings->new( Koha::Plugin::Com::OpenFifth::LibrisServices->new )->mark_index_ready(1);
+    Koha::Plugin::Com::OpenFifth::LibrisServices::Settings->new( Koha::Plugin::Com::OpenFifth::LibrisServices->new )
+        ->mark_index_ready(1);
     return { indexed => $done - @failed, failed => \@failed };
 }
 

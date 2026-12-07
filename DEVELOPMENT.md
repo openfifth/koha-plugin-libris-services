@@ -1,7 +1,90 @@
 # Development
 
-Setup, version management, and release workflow for plugins built from
-this template. For what the template provides, see `README.md`.
+Setup, testing, translations, version management and the release workflow for this
+plugin (created from `koha-plugin-template`). For what it does, see `README.md`.
+
+## Layout
+
+```
+Koha/Plugin/Com/OpenFifth/LibrisServices.pm   plugin class: install/upgrade, hooks, configure page, background task, routes
+Koha/Plugin/Com/OpenFifth/LibrisServices/
+  Identifiers.pm   pure: ISBN/ISSN forms, 001/003 classification, the rows kept for a record
+  LoanPolicy.pm    pure: loan-length text from circulation rules ("14 dagar eller 28 dagar")
+  Status.pm        pure: status texts and the Loan_Policy label (all Swedish wording, byte-compatible with KohaServices)
+  Xml.pm           pure: the Item_Information document (XML::LibXML, UTF-8)
+  Index.pm         the identifier table: update one biblio, rebuild, find a biblionumber
+  Items.pm         builds plain item hashes for a biblio, applying the filters; reads Koha objects
+  Settings.pm      the two item filters and the "index ready" flag (plugin data)
+  Controllers/Services.pm   the three routes; thin
+  BackgroundJob/Rebuild.pm  the rebuild job (registered through the plugin's background_tasks)
+  api/openapi.json          routes (open: no x-koha-authorization, Libris cannot log in)
+  templates/configure.tt  I18N.pm  locale/sv.json
+t/                 host tests for the pure modules and the specs (plain perl)
+t/db_dependent/    tests that need Koha and the database
+misc/compare-with-old.sh   compare answers with the old KohaServices apps
+```
+
+The pure modules have no Koha dependency, so their tests run on a stock perl. Everything that
+reads or writes Koha is in `Index.pm`, `Items.pm`, `Settings.pm` and the controller.
+
+## Tests
+
+The host tests need only a stock `perl` with Mojolicious and XML::LibXML:
+
+```bash
+prove t/Libris-*.t
+```
+
+Everything, including the database tests, runs inside KTD (this is what CI does):
+
+```bash
+kd up libris_services --plugin "$PWD"      # from the koha workspace
+ktd --name libris_services --shell --run '
+  cd /kohadevbox/plugins/koha-plugin-libris-services &&
+  export KOHA_PLUGIN_DIR=$(pwd) PERL5LIB=$PERL5LIB:. &&
+  prove -r t/'
+```
+
+`kd up --plugin` mounts the plugin but may not add it to `pluginsdir` or install it. To try the
+routes by hand, add `<pluginsdir>/kohadevbox/plugins/koha-plugin-libris-services</pluginsdir>` to
+`/etc/koha/sites/kohadev/koha-conf.xml`, run `perl misc/devel/install_plugins.pl`, enable the plugin,
+`restart_all`, and rebuild the index from the configuration page. Run the installer again whenever you add a
+plugin hook: Koha records hooks at install time.
+
+Things that are easy to trip over in the database tests:
+
+- **KTD runs real background job workers.** A job committed by a test is run by a worker in the
+  middle of another test. Instantiating a plugin that is not installed yet installs it, and install
+  queues the first rebuild, so the tests mock `_queue_first_rebuild` (and count `rebuild_enqueue`)
+  rather than queue real jobs. The job itself is exercised inside a transaction.
+- **Any DDL commits the open transaction**, even `CREATE TABLE IF NOT EXISTS`. `Index->create_table`
+  does nothing when the table exists for that reason.
+- **Rendering a plugin template makes Koha switch the handle to autocommit**, so a rollback is
+  ineffective afterwards. `t/db_dependent/Plugin.t` uses no transaction and cleans up after itself.
+- `t/db_dependent/Parity.t` pins the status texts to the old services' rules. Its expectations are written
+  from the old code, not from the plugin's modules. Change it only when the wording is meant to change.
+
+## Translations
+
+The configuration page is available in English and Swedish. Koha's gettext domain can't be extended by
+plugins, so the plugin keeps a small catalogue of its own, as the Navet and Libris catalogue import
+plugins do: `locale/sv.json` maps the English text to Swedish, with English as the source and the fallback.
+`I18N.pm` (pure) provides `translator($lang_tag)`; the language comes from `C4::Languages::getlanguage`.
+
+- Templates call `lt('English text')` (the translator is passed to the template as `lt`); Perl calls
+  `$t->('English text')`. Write message ids as single-quoted literals on one line, or
+  `t/Libris-Translations.t` cannot see them. That test fails if a string used is missing from `sv.json`,
+  if `sv.json` has a string nothing uses, or if a translation changes the placeholders.
+- Template Toolkit in Koha is 2.x. `SET x = BLOCK` is a syntax error there: write `x = BLOCK`.
+  `t/Libris-Templates.t` parses every template.
+- `README.sv.md` is the Swedish translation of `README.md`. When `README.md` changes, update it to match
+  and bump the version in the comment at its bottom. `CHANGELOG.md` and this file stay in English.
+  The XML the plugin answers with is not translated: its Swedish wording is the contract with Libris.
+
+## Formatting
+
+Perl is formatted with Koha's `misc/devel/tidy.pl`, which reads Koha's perltidy configuration by file
+location. Copy the files into the Koha tree inside KTD, tidy them there, and copy them back.
 
 ## Prerequisites
 

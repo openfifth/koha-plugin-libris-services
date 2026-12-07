@@ -31,8 +31,8 @@ subtest 'document' => sub {
     my $xml = $render->( [] );
     like( $xml, qr/\A<\?xml version="1\.0" encoding="UTF-8"\?>/, 'UTF-8 declaration comes first' );
     my $root = parse($xml);
-    is( $root->nodeName, 'Item_Information', 'root element' );
-    is( $root->lookupNamespaceURI('xsi'), $XSI, 'xsi namespace declared' );
+    is( $root->nodeName,                  'Item_Information', 'root element' );
+    is( $root->lookupNamespaceURI('xsi'), $XSI,               'xsi namespace declared' );
     is(
         $root->getAttributeNS( $XSI, 'noNamespaceSchemaLocation' ),
         'http://appl.libris.kb.se/LIBRISItem.xsd', 'schema location'
@@ -41,7 +41,7 @@ subtest 'document' => sub {
 };
 
 subtest 'items' => sub {
-    my $root = parse( $render->( [ item(), item( UniqueItemId => 43 ) ] ) );
+    my $root  = parse( $render->( [ item(), item( UniqueItemId => 43 ) ] ) );
     my @items = $root->findnodes('Item');
     is( scalar @items, 2, 'two items' );
     is_deeply(
@@ -49,24 +49,24 @@ subtest 'items' => sub {
         [qw( Item_No Call_No Location UniqueItemId Status Status_Date_Description Status_Date Loan_Policy )],
         'eight elements in the specified order'
     );
-    is( $items[0]->findvalue('Item_No'),      '1',  'first Item_No' );
-    is( $items[1]->findvalue('Item_No'),      '2',  'second Item_No' );
-    is( $items[1]->findvalue('UniqueItemId'), '43', 'item number' );
+    is( $items[0]->findvalue('Item_No'),      '1',        'first Item_No' );
+    is( $items[1]->findvalue('Item_No'),      '2',        'second Item_No' );
+    is( $items[1]->findvalue('UniqueItemId'), '43',       'item number' );
     is( $items[0]->findvalue('Loan_Policy'),  '28 dagar', 'policy' );
 };
 
 subtest 'characters' => sub {
     my $swedish = 'Å Ä Ö å ä ö é';
-    my $root = parse( $render->( [ item( Location => $swedish, Call_No => q{A & B <c> "d"} ) ] ) );
+    my $root    = parse( $render->( [ item( Location => $swedish, Call_No => q{A & B <c> "d"} ) ] ) );
     is( $root->findvalue('Item/Location'), $swedish,         'Swedish characters survive' );
     is( $root->findvalue('Item/Call_No'),  q{A & B <c> "d"}, 'XML characters are escaped and restored' );
 };
 
 subtest 'undef values' => sub {
     my $root = parse( $render->( [ item( Call_No => undef, Status_Date => undef ) ] ) );
-    is( $root->findnodes('Item/Call_No')->size,     1, 'Call_No element still present' );
-    is( $root->findvalue('Item/Call_No'),               '', 'and empty' );
-    is( $root->findnodes('Item/Status_Date')->size, 1, 'Status_Date element still present' );
+    is( $root->findnodes('Item/Call_No')->size,     1,  'Call_No element still present' );
+    is( $root->findvalue('Item/Call_No'),           '', 'and empty' );
+    is( $root->findnodes('Item/Status_Date')->size, 1,  'Status_Date element still present' );
 };
 
 done_testing;

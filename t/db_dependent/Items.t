@@ -35,21 +35,31 @@ my $items    = Koha::Plugin::Com::OpenFifth::LibrisServices::Items->new($setting
 # Known rules and labels only: the sample data would otherwise add its own
 Koha::CirculationRules->search->delete;
 Koha::AuthorisedValues->search( { category => [qw( LOC LOST DAMAGED NOT_LOAN RESTRICTED )] } )->delete;
+
 sub av {
     my ( $category, $value, $lib, $lib_opac ) = @_;
-    $builder->build_object( { class => 'Koha::AuthorisedValues', value => { category => $category, authorised_value => $value, lib => $lib, lib_opac => $lib_opac } } );
+    $builder->build_object(
+        {
+            class => 'Koha::AuthorisedValues',
+            value => { category => $category, authorised_value => $value, lib => $lib, lib_opac => $lib_opac }
+        }
+    );
 }
-av( 'LOC',        'SHELF',  'Vuxen',      undef );
-av( 'LOST',       '1',      'Saknad',     undef );
-av( 'DAMAGED',    '1',      'Skadad',     undef );
-av( 'NOT_LOAN',   '1',      'Referens',   'Endast läsesal' );
-av( 'RESTRICTED', '1',      'Begränsad',  undef );
+av( 'LOC',        'SHELF', 'Vuxen',     undef );
+av( 'LOST',       '1',     'Saknad',    undef );
+av( 'DAMAGED',    '1',     'Skadad',    undef );
+av( 'NOT_LOAN',   '1',     'Referens',  'Endast läsesal' );
+av( 'RESTRICTED', '1',     'Begränsad', undef );
 
-my $lib   = $builder->build_object( { class => 'Koha::Libraries', value => { branchname => 'Stadsbiblioteket' } } );
-my $other = $builder->build_object( { class => 'Koha::Libraries', value => { branchname => 'Filialen' } } );
+my $lib   = $builder->build_object( { class => 'Koha::Libraries', value => { branchname  => 'Stadsbiblioteket' } } );
+my $other = $builder->build_object( { class => 'Koha::Libraries', value => { branchname  => 'Filialen' } } );
 my $type  = $builder->build_object( { class => 'Koha::ItemTypes', value => { description => 'Bok' } } );
 Koha::CirculationRules->set_rules(
-    { categorycode => undef, itemtype => $type->itemtype, branchcode => undef, rules => { issuelength => 28, lengthunit => 'days' } } );
+    {
+        categorycode => undef, itemtype => $type->itemtype, branchcode => undef,
+        rules        => { issuelength => 28, lengthunit => 'days' }
+    }
+);
 
 sub biblio { return $builder->build_sample_biblio }
 
@@ -78,13 +88,13 @@ subtest 'a plain item' => sub {
     my $b = biblio();
     my $i = item( $b, itemcallnumber => 'Hc.01' );
     my $h = one($b);
-    is( $h->{Status},                  'Tillgänglig',                'available' );
-    is( $h->{Status_Date_Description}, '',                           'no date description' );
-    is( $h->{Status_Date},             '',                           'no date' );
-    is( $h->{Loan_Policy},             '28 dagar',                   'loan length from the circulation rule' );
-    is( $h->{Location},                'Stadsbiblioteket, Vuxen',    'branch and location label' );
-    is( $h->{Call_No},                 'Hc.01',                      'call number' );
-    is( $h->{UniqueItemId},            $i->itemnumber,               'item number' );
+    is( $h->{Status},                  'Tillgänglig',               'available' );
+    is( $h->{Status_Date_Description}, '',                          'no date description' );
+    is( $h->{Status_Date},             '',                          'no date' );
+    is( $h->{Loan_Policy},             '28 dagar',                  'loan length from the circulation rule' );
+    is( $h->{Location},                'Stadsbiblioteket, Vuxen',   'branch and location label' );
+    is( $h->{Call_No},                 'Hc.01',                     'call number' );
+    is( $h->{UniqueItemId},            $i->itemnumber,              'item number' );
     is( scalar @{ $items->item_hashes( $b->biblionumber, {} ) }, 1, 'one item' );
 };
 
@@ -93,12 +103,25 @@ subtest 'on loan and holds' => sub {
     my $b      = biblio();
     my $i      = item($b);
     my $patron = $builder->build_object( { class => 'Koha::Patrons' } );
-    $builder->build_object( { class => 'Koha::Checkouts', value => { itemnumber => $i->itemnumber, borrowernumber => $patron->borrowernumber, date_due => '2026-12-24 23:59:00' } } );
+    $builder->build_object(
+        {
+            class => 'Koha::Checkouts',
+            value => {
+                itemnumber => $i->itemnumber, borrowernumber => $patron->borrowernumber,
+                date_due   => '2026-12-24 23:59:00'
+            }
+        }
+    );
     my $h = one($b);
-    is( $h->{Status},                  'Utlånad',      'on loan' );
-    is( $h->{Status_Date_Description}, 'Åter: ',       'return date description' );
-    is( $h->{Status_Date},             '2026-12-24',   'due date, first ten characters' );
-    $builder->build_object( { class => 'Koha::Holds', value => { biblionumber => $b->biblionumber, borrowernumber => $patron->borrowernumber } } );
+    is( $h->{Status},                  'Utlånad',    'on loan' );
+    is( $h->{Status_Date_Description}, 'Åter: ',     'return date description' );
+    is( $h->{Status_Date},             '2026-12-24', 'due date, first ten characters' );
+    $builder->build_object(
+        {
+            class => 'Koha::Holds',
+            value => { biblionumber => $b->biblionumber, borrowernumber => $patron->borrowernumber }
+        }
+    );
     is( one($b)->{Status}, 'Utlånad reserverad med 1 på kö.', 'one hold on the biblio' );
 };
 
@@ -106,7 +129,10 @@ subtest 'labels' => sub {
     plan tests => 6;
     my $b = biblio();
     item( $b, itemlost => 1, itemlost_on => '2026-11-01 10:00:00' );
-    is_deeply( [ @{ one($b) }{qw( Status Status_Date_Description Status_Date )} ], [ 'Saknad', 'Förlorad den: ', '2026-11-01' ], 'lost' );
+    is_deeply(
+        [ @{ one($b) }{qw( Status Status_Date_Description Status_Date )} ],
+        [ 'Saknad', 'Förlorad den: ', '2026-11-01' ], 'lost'
+    );
     my $d = biblio();
     item( $d, damaged => 1 );
     is( one($d)->{Status}, 'Skadad', 'damaged' );
@@ -116,7 +142,7 @@ subtest 'labels' => sub {
     is( one($n)->{Loan_Policy}, 'Endast läsesal', 'and so does the policy' );
     my $r = biblio();
     item( $r, restricted => 1 );
-    is( one($r)->{Loan_Policy}, 'Begränsad', 'restricted label' );
+    is( one($r)->{Loan_Policy}, 'Begränsad',   'restricted label' );
     is( one($r)->{Status},      'Tillgänglig', 'restricted does not change the status' );
 };
 
@@ -127,11 +153,26 @@ subtest 'loan policy' => sub {
     is( one( $b, { policy => 'itemtype' } )->{Loan_Policy}, 'Bok', 'policy=itemtype gives the item type description' );
     Koha::CirculationRules->search->delete;
     is( one($b)->{Loan_Policy}, 'Lånas ut', 'no rule falls back to the fixed text' );
-    Koha::CirculationRules->set_rules( { categorycode => undef, itemtype => $type->itemtype, branchcode => undef, rules => { issuelength => 28, lengthunit => 'days' } } );
-    Koha::CirculationRules->set_rules( { categorycode => 'ST', itemtype => $type->itemtype, branchcode => undef, rules => { issuelength => 14, lengthunit => 'days' } } );
+    Koha::CirculationRules->set_rules(
+        {
+            categorycode => undef, itemtype => $type->itemtype, branchcode => undef,
+            rules        => { issuelength => 28, lengthunit => 'days' }
+        }
+    );
+    Koha::CirculationRules->set_rules(
+        {
+            categorycode => 'ST', itemtype => $type->itemtype, branchcode => undef,
+            rules        => { issuelength => 14, lengthunit => 'days' }
+        }
+    );
     is( one($b)->{Loan_Policy}, '14 dagar eller 28 dagar', 'all patron categories are listed without categorycode' );
     Koha::CirculationRules->search->delete;
-    Koha::CirculationRules->set_rules( { categorycode => undef, itemtype => $type->itemtype, branchcode => undef, rules => { issuelength => 28, lengthunit => 'days' } } );
+    Koha::CirculationRules->set_rules(
+        {
+            categorycode => undef, itemtype => $type->itemtype, branchcode => undef,
+            rules        => { issuelength => 28, lengthunit => 'days' }
+        }
+    );
 };
 
 subtest 'withdrawn items' => sub {
@@ -177,16 +218,31 @@ subtest 'branchcode' => sub {
     item( $b, library => $other->branchcode );
     is( scalar @{ $items->item_hashes( $b->biblionumber, {} ) }, 2, 'no branchcode lists every item' );
     is( scalar @{ $items->item_hashes( $b->biblionumber, { branchcode => $other->branchcode } ) }, 1, 'one branch' );
-    is( scalar @{ $items->item_hashes( $b->biblionumber, { branchcode => $lib->branchcode . ',' . $other->branchcode } ) }, 2, 'a comma-separated list' );
-    is_deeply( $items->item_hashes( $b->biblionumber, { branchcode => q{X'; DROP TABLE items;--} } ), [], 'hostile text is inert' );
+    is(
+        scalar
+            @{ $items->item_hashes( $b->biblionumber, { branchcode => $lib->branchcode . ',' . $other->branchcode } ) },
+        2, 'a comma-separated list'
+    );
+    is_deeply(
+        $items->item_hashes( $b->biblionumber, { branchcode => q{X'; DROP TABLE items;--} } ), [],
+        'hostile text is inert'
+    );
 };
 
 subtest 'branch-specific loan length' => sub {
     plan tests => 2;
-    Koha::CirculationRules->set_rules( { categorycode => undef, itemtype => $type->itemtype, branchcode => $other->branchcode, rules => { issuelength => 21, lengthunit => 'days' } } );
+    Koha::CirculationRules->set_rules(
+        {
+            categorycode => undef, itemtype => $type->itemtype, branchcode => $other->branchcode,
+            rules        => { issuelength => 21, lengthunit => 'days' }
+        }
+    );
     my $b = biblio();
     item( $b, library => $other->branchcode );
-    is( one( $b, { branchcode => $other->branchcode } )->{Loan_Policy}, '21 dagar', 'the branch rule wins when branchcode is given' );
+    is(
+        one( $b, { branchcode => $other->branchcode } )->{Loan_Policy}, '21 dagar',
+        'the branch rule wins when branchcode is given'
+    );
     is( one($b)->{Loan_Policy}, '21 dagar eller 28 dagar', 'and both are listed without it' );
 };
 

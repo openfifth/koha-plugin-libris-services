@@ -25,6 +25,7 @@ use C4::Context;
 use Koha::BackgroundJobs;
 use Koha::DateUtils;
 use Koha::Logger;
+use JSON qw( decode_json );
 use Try::Tiny;
 
 use Koha::Plugin::Com::OpenFifth::LibrisServices::Index;
@@ -61,6 +62,11 @@ sub new {
 }
 
 sub api_namespace { return 'librisservices' }
+
+sub api_routes {
+    my ($self) = @_;
+    return decode_json( $self->mbf_read('api/openapi.json') );
+}
 
 sub background_tasks {
     return { rebuild => 'Koha::Plugin::Com::OpenFifth::LibrisServices::BackgroundJob::Rebuild' };

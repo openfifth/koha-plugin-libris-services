@@ -1,0 +1,296 @@
+{
+  "/loan-status": {
+    "get": {
+      "x-mojo-to": "Com::OpenFifth::LibrisServices::Controllers::Services#loan_status",
+      "operationId": "librisLoanStatus",
+      "tags": [
+        "libris-services"
+      ],
+      "summary": "Loan status of a record, in the Libris format",
+      "description": "Open, because Libris cannot log in. The record is found by bibid, libris_99, isbn or issn, tried in that order.",
+      "parameters": [
+        {
+          "name": "bibid",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Libris bibliographic id (001 when 003 is SELIBR or SE-LIBR)"
+        },
+        {
+          "name": "libris_bibid",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Alias for bibid"
+        },
+        {
+          "name": "libris_99",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Libris 99 number (001 when 003 is LIBRIS)"
+        },
+        {
+          "name": "isbn",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "ISBN, in any common form"
+        },
+        {
+          "name": "issn",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "ISSN, with or without the hyphen"
+        },
+        {
+          "name": "libris_isbn",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Accepted and ignored, as in the earlier services"
+        },
+        {
+          "name": "libris_issn",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Accepted and ignored, as in the earlier services"
+        },
+        {
+          "name": "branchcode",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Only items held at these branches (comma separated)"
+        },
+        {
+          "name": "categorycode",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Patron categories to consider for the loan length (comma separated)"
+        },
+        {
+          "name": "policy",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Use \"itemtype\" to show the item type description as the loan policy"
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "Item_Information XML"
+        },
+        "400": {
+          "description": "No identifier was given"
+        },
+        "404": {
+          "description": "No record matches"
+        },
+        "503": {
+          "description": "The identifier index has not been built yet; try again later (Retry-After is sent)"
+        }
+      },
+      "produces": [
+        "application/xml"
+      ]
+    }
+  },
+  "/redirect-bibitem": {
+    "get": {
+      "x-mojo-to": "Com::OpenFifth::LibrisServices::Controllers::Services#redirect_bibitem",
+      "operationId": "librisRedirectBibitem",
+      "tags": [
+        "libris-services"
+      ],
+      "summary": "Redirect to the record in the OPAC",
+      "description": "Open, because Libris cannot log in.",
+      "parameters": [
+        {
+          "name": "bibid",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Libris bibliographic id (001 when 003 is SELIBR or SE-LIBR)"
+        },
+        {
+          "name": "libris_bibid",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Alias for bibid"
+        },
+        {
+          "name": "libris_99",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Libris 99 number (001 when 003 is LIBRIS)"
+        },
+        {
+          "name": "isbn",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "ISBN, in any common form"
+        },
+        {
+          "name": "issn",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "ISSN, with or without the hyphen"
+        },
+        {
+          "name": "libris_isbn",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Accepted and ignored, as in the earlier services"
+        },
+        {
+          "name": "libris_issn",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Accepted and ignored, as in the earlier services"
+        },
+        {
+          "name": "branchcode",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Only items held at these branches (comma separated)"
+        },
+        {
+          "name": "categorycode",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Patron categories to consider for the loan length (comma separated)"
+        },
+        {
+          "name": "policy",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Use \"itemtype\" to show the item type description as the loan policy"
+        }
+      ],
+      "responses": {
+        "301": {
+          "description": "Redirect to the OPAC detail page"
+        },
+        "400": {
+          "description": "No identifier was given"
+        },
+        "404": {
+          "description": "No record matches"
+        },
+        "503": {
+          "description": "The identifier index has not been built yet; try again later (Retry-After is sent)"
+        }
+      }
+    }
+  },
+  "/redirect-reserve": {
+    "get": {
+      "x-mojo-to": "Com::OpenFifth::LibrisServices::Controllers::Services#redirect_reserve",
+      "operationId": "librisRedirectReserve",
+      "tags": [
+        "libris-services"
+      ],
+      "summary": "Redirect to the hold page of the record in the OPAC",
+      "description": "Open, because Libris cannot log in.",
+      "parameters": [
+        {
+          "name": "bibid",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Libris bibliographic id (001 when 003 is SELIBR or SE-LIBR)"
+        },
+        {
+          "name": "libris_bibid",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Alias for bibid"
+        },
+        {
+          "name": "libris_99",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Libris 99 number (001 when 003 is LIBRIS)"
+        },
+        {
+          "name": "isbn",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "ISBN, in any common form"
+        },
+        {
+          "name": "issn",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "ISSN, with or without the hyphen"
+        },
+        {
+          "name": "libris_isbn",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Accepted and ignored, as in the earlier services"
+        },
+        {
+          "name": "libris_issn",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Accepted and ignored, as in the earlier services"
+        },
+        {
+          "name": "branchcode",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Only items held at these branches (comma separated)"
+        },
+        {
+          "name": "categorycode",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Patron categories to consider for the loan length (comma separated)"
+        },
+        {
+          "name": "policy",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "description": "Use \"itemtype\" to show the item type description as the loan policy"
+        }
+      ],
+      "responses": {
+        "301": {
+          "description": "Redirect to the OPAC hold page"
+        },
+        "400": {
+          "description": "No identifier was given"
+        },
+        "404": {
+          "description": "No record matches"
+        },
+        "503": {
+          "description": "The identifier index has not been built yet; try again later (Retry-After is sent)"
+        }
+      }
+    }
+  }
+}

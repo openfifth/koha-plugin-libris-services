@@ -22,15 +22,20 @@ use Modern::Perl;
 use base qw(Koha::Plugins::Base);
 
 use C4::Context;
+use Koha::BackgroundJobs;
 use Koha::DateUtils;
+use Koha::Logger;
+use Try::Tiny;
 
 use Koha::Plugin::Com::OpenFifth::LibrisServices::Index;
+use Koha::Plugin::Com::OpenFifth::LibrisServices::Settings;
 
 our $VERSION         = '0.0.0';
 our $MINIMUM_VERSION = "25.11.00.000";
 
 our $metadata = {
     name            => 'Libris Services',
+    namespace       => 'librisservices',
     author          => 'OpenFifth',
     # Koha's plugin management screen only renders the fields above and below,
     # not 'license', so the licence is also stated in the description.
@@ -55,16 +60,80 @@ sub new {
     return $self;
 }
 
+sub api_namespace { return 'librisservices' }
+
+sub background_tasks {
+    return { rebuild => 'Koha::Plugin::Com::OpenFifth::LibrisServices::BackgroundJob::Rebuild' };
+}
+
+=head2 after_biblio_action
+
+Keeps the identifier index current. A failure is logged and never reaches the
+cataloguing action that triggered it.
+
+=cut
+
+sub after_biblio_action {
+    my ( $self, $params ) = @_;
+    my $index = 'Koha::Plugin::Com::OpenFifth::LibrisServices::Index';
+    try {
+        my $id = $params->{payload}->{biblio_id};
+        if ( ( $params->{action} // '' ) eq 'delete' ) {
+            $index->delete_for_biblio($id);
+        } else {
+            $index->replace_for_biblio( $id, $index->rows_for_biblio($id) );
+        }
+    } catch {
+        Koha::Logger->get->error( "LibrisServices: could not update the identifier index: $_" );
+    };
+    return;
+}
+
+=head2 rebuild_enqueue
+
+Queues a full rebuild of the identifier index and returns the job id. A rebuild
+that is already waiting or running is reused.
+
+=cut
+
+sub rebuild_enqueue {
+    my ($self) = @_;
+    my $pending = Koha::BackgroundJobs->search(
+        { type => 'plugin_librisservices_rebuild', status => [ 'new', 'started' ] },
+        { order_by => { -asc => 'id' }, rows => 1 }
+    )->next;
+    return $pending->id if $pending;
+    require Koha::Plugin::Com::OpenFifth::LibrisServices::BackgroundJob::Rebuild;
+    return Koha::Plugin::Com::OpenFifth::LibrisServices::BackgroundJob::Rebuild->new->enqueue( {} );
+}
+
 sub install {
     my ( $self, $args ) = @_;
-    return Koha::Plugin::Com::OpenFifth::LibrisServices::Index->create_table;
+    Koha::Plugin::Com::OpenFifth::LibrisServices::Index->create_table;
+    $self->_queue_first_rebuild;
+    return 1;
 }
 
 sub upgrade {
     my ( $self, $args ) = @_;
 
     # Table changes in later versions go here, guarded by the plugin's stored version.
-    return Koha::Plugin::Com::OpenFifth::LibrisServices::Index->create_table;
+    Koha::Plugin::Com::OpenFifth::LibrisServices::Index->create_table;
+    $self->_queue_first_rebuild;
+    return 1;
+}
+
+# Until the first rebuild has completed the routes answer 503, so make sure one is on its way.
+# A failure to queue it must not stop the plugin installing: the configure page has a button.
+sub _queue_first_rebuild {
+    my ($self) = @_;
+    try {
+        $self->rebuild_enqueue
+            unless Koha::Plugin::Com::OpenFifth::LibrisServices::Settings->new($self)->index_ready;
+    } catch {
+        Koha::Logger->get->error("LibrisServices: could not queue the first rebuild: $_");
+    };
+    return;
 }
 
 sub uninstall {

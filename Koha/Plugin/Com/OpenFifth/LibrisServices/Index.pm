@@ -12,12 +12,20 @@ package Koha::Plugin::Com::OpenFifth::LibrisServices::Index;
 use Modern::Perl;
 
 use C4::Context;
+use Koha::Biblios;
 use Koha::Database;
+use Try::Tiny;
+
+use Koha::Plugin::Com::OpenFifth::LibrisServices::Identifiers qw( isbn_forms issn_forms rows_from_fields );
+use Koha::Plugin::Com::OpenFifth::LibrisServices::Settings;
 
 use constant TABLE => 'koha_plugin_com_openfifth_librisservices_ids';
 
 # Longer than this cannot be matched and would not fit the column
 use constant MAX_VALUE => 64;
+
+# How many biblios one rebuild step handles. A package variable so tests can shrink it.
+our $BATCH_SIZE = 500;
 
 =head1 NAME
 
@@ -81,6 +89,104 @@ sub replace_for_biblio {
         }
     );
     return;
+}
+
+=head2 rows_for_biblio
+
+    my $rows = Index->rows_for_biblio($biblionumber);
+
+Reads the record's 001, 003, 020 C<$a> and C<$z>, and 022 C<$a>. Empty when the
+biblio or its record cannot be read.
+
+=cut
+
+sub rows_for_biblio {
+    my ( $class, $biblionumber ) = @_;
+    my $biblio = Koha::Biblios->find($biblionumber) or return [];
+    my $record = try { $biblio->metadata->record } or return [];
+
+    my $data = sub { my $f = $record->field( $_[0] ); return $f ? $f->data : undef };
+    my @f020 = map { my $f = $_; map { $_->[1] } grep { $_->[0] =~ /^[az]$/ } $f->subfields } $record->field('020');
+    my @f022 = map { $_->subfield('a') // () } $record->field('022');
+
+    return rows_from_fields( { f001 => $data->('001'), f003 => $data->('003'), f020 => \@f020, f022 => \@f022 } );
+}
+
+=head2 find
+
+    my $biblionumber = Index->find({ bibid => ..., libris_99 => ..., isbn => ..., issn => ... });
+
+Tries the identifiers in that order and returns the lowest matching
+biblionumber for the first kind that matches, or undef. ISBN and ISSN values
+are expanded to every stored form first.
+
+=cut
+
+sub find {
+    my ( $class, $params ) = @_;
+    my $trim = sub { defined $_[0] ? $_[0] =~ s/^\s+|\s+$//gr : undef };
+    my @tries = (
+        [ bibid    => [ grep { defined && length } $trim->( $params->{bibid} ) ] ],
+        [ libris99 => [ grep { defined && length } $trim->( $params->{libris_99} ) ] ],
+        [ isbn     => isbn_forms( $params->{isbn} ) ],
+        [ issn     => issn_forms( $params->{issn} ) ],
+    );
+    my $dbh = C4::Context->dbh;
+    for my $try (@tries) {
+        my ( $kind, $values ) = @{$try};
+        next unless @{$values};
+        my $placeholders = join ',', ('?') x @{$values};
+        my ($n) = $dbh->selectrow_array(
+            sprintf( 'SELECT MIN(biblionumber) FROM `%s` WHERE kind = ? AND value IN (%s)', TABLE, $placeholders ),
+            undef, $kind, @{$values}
+        );
+        return $n if defined $n;
+    }
+    return undef;
+}
+
+=head2 biblio_count
+
+The number of biblios, used as the size of a rebuild job.
+
+=cut
+
+sub biblio_count {
+    my ($class) = @_;
+    my ($n) = C4::Context->dbh->selectrow_array('SELECT COUNT(*) FROM biblio');
+    return $n;
+}
+
+=head2 rebuild_all
+
+    Index->rebuild_all(sub { my ($done, $total) = @_; ... });
+
+Re-reads every biblio in batches of C<$BATCH_SIZE>, calling the progress
+callback after each batch, and finally marks the index ready.
+
+=cut
+
+sub rebuild_all {
+    my ( $class, $progress ) = @_;
+    $progress //= sub { };
+    my $dbh   = C4::Context->dbh;
+    my $total = $class->biblio_count;
+    my $done  = 0;
+    my $last  = 0;
+
+    while (1) {
+        my $ids = $dbh->selectcol_arrayref( 'SELECT biblionumber FROM biblio WHERE biblionumber > ? ORDER BY biblionumber LIMIT ?', undef, $last, $BATCH_SIZE );
+        last unless @{$ids};
+        $class->replace_for_biblio( $_, $class->rows_for_biblio($_) ) for @{$ids};
+        $last = $ids->[-1];
+        $done += @{$ids};
+        $total = $done if $done > $total;
+        $progress->( $done, $total );
+    }
+
+    require Koha::Plugin::Com::OpenFifth::LibrisServices;
+    Koha::Plugin::Com::OpenFifth::LibrisServices::Settings->new( Koha::Plugin::Com::OpenFifth::LibrisServices->new )->mark_index_ready(1);
+    return $done;
 }
 
 1;

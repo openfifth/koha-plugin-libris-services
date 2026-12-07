@@ -24,6 +24,8 @@ use base qw(Koha::Plugins::Base);
 use C4::Context;
 use Koha::DateUtils;
 
+use Koha::Plugin::Com::OpenFifth::LibrisServices::Index;
+
 our $VERSION         = '0.0.0';
 our $MINIMUM_VERSION = "25.11.00.000";
 
@@ -55,17 +57,19 @@ sub new {
 
 sub install {
     my ( $self, $args ) = @_;
-    return 1;
+    return Koha::Plugin::Com::OpenFifth::LibrisServices::Index->create_table;
 }
 
 sub upgrade {
     my ( $self, $args ) = @_;
-    return 1;
+
+    # Table changes in later versions go here, guarded by the plugin's stored version.
+    return Koha::Plugin::Com::OpenFifth::LibrisServices::Index->create_table;
 }
 
 sub uninstall {
     my ( $self, $args ) = @_;
-    return 1;
+    return Koha::Plugin::Com::OpenFifth::LibrisServices::Index->drop_table;
 }
 
 1;

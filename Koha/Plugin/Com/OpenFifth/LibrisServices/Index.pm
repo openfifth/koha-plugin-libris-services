@@ -41,8 +41,20 @@ through the foreign key.
 
 sub table_name { return TABLE }
 
+sub _table_exists {
+    my ($class) = @_;
+    my ($found) = C4::Context->dbh->selectrow_array(
+        'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?',
+        undef, TABLE
+    );
+    return $found ? 1 : 0;
+}
+
+# Does nothing when the table exists: any DDL commits the open transaction, and Koha
+# runs install whenever it first loads the plugin, which may be in the middle of one.
 sub create_table {
     my ($class) = @_;
+    return 1 if $class->_table_exists;
     C4::Context->dbh->do( sprintf <<'SQL', TABLE );
 CREATE TABLE IF NOT EXISTS `%s` (
     `biblionumber` INT(11) NOT NULL,

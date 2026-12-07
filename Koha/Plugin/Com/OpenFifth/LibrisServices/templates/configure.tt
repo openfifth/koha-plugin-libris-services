@@ -1,41 +1,59 @@
-[% USE KohaDates %]
-[% INCLUDE 'doc-head-open.inc' %]
-<title>Configure Plugin Name</title>
-[% INCLUDE 'doc-head-close.inc' %]
-</head>
-<body>
-[% INCLUDE 'header.inc' %]
-[% INCLUDE 'cat-search.inc' %]
+[% USE raw %]
+[% WRAPPER "wrapper-staff-tool-plugin.inc" method="config" plugin_title="Libris Services" %]
+    <h1>Libris Services</h1>
 
-<div id="breadcrumbs"><a href="/cgi-bin/koha/mainpage.pl">Home</a> &rsaquo; <a href="/cgi-bin/koha/plugins/plugins-home.pl">Plugins</a> &rsaquo; Plugin Name &rsaquo; Configure</div>
+    [% IF saved %]
+        <div class="alert alert-success">Configuration saved.</div>
+    [% END %]
 
-<div class="main container-fluid">
-    <div class="row">
-        <div class="col-sm-10 col-sm-push-2">
-            <main>
-                <h1>Plugin Name</h1>
-                <form method="post">
-                    <input type="hidden" name="class" value="[% CLASS %]"/>
-                    <input type="hidden" name="method" value="[% METHOD %]"/>
-                    <input type="hidden" name="save" value="1" />
-                    <fieldset class="rows">
-                        <ol>
-                            <li>
-                                <label for="my_message">Message: </label>
-                                <input type="text" name="my_message" value="[% my_message %]" />
-                            </li>
-                        </ol>
-                    </fieldset>
-                    <fieldset class="action">
-                        <input type="submit" value="Save configuration" />
-                        <a class="cancel" href="/cgi-bin/koha/plugins/plugins-home.pl">Cancel</a>
-                    </fieldset>
-                </form>
-            </main>
-        </div>
-        <div class="col-sm-2 col-sm-pull-10">
-            [% INCLUDE 'tools-menu.inc' %]
-        </div>
-    </div>
-</div>
-[% INCLUDE 'intranet-bottom.inc' %]
+    [% IF job_id %]
+        <div class="alert alert-info">A rebuild of the identifier index has been queued. <a href="/cgi-bin/koha/admin/background_jobs.pl?op=view&amp;id=[% job_id | uri %]">View job [% job_id | html %]</a></div>
+    [% END %]
+
+    [% UNLESS index_ready %]
+        <div class="alert alert-warning">The identifier index has not been built yet. Until the first rebuild has completed, Libris requests are answered with 503 (try again later). Press "Rebuild index" below, and make sure a background job worker is running.</div>
+    [% END %]
+
+    <form method="post">
+        <input type="hidden" name="class" value="[% CLASS | html %]" />
+        <input type="hidden" name="method" value="[% METHOD | html %]" />
+        [% INCLUDE 'csrf-token.inc' %]
+        <input type="hidden" name="cud-save" value="1" />
+        <fieldset class="rows">
+            <legend>Items listed to Libris</legend>
+            <ol>
+                <li>
+                    <input type="checkbox" id="include_hidden" name="include_hidden" value="1" [% IF include_hidden %]checked="checked"[% END %] />
+                    <label for="include_hidden" class="radio inline">Include items hidden in the OPAC</label>
+                    <div class="hint">Off by default. Items hidden by OpacHiddenItems, and records suppressed in the OPAC, are left out.</div>
+                </li>
+                <li>
+                    <input type="checkbox" id="include_withdrawn" name="include_withdrawn" value="1" [% IF include_withdrawn %]checked="checked"[% END %] />
+                    <label for="include_withdrawn" class="radio inline">Include withdrawn items</label>
+                    <div class="hint">Off by default.</div>
+                </li>
+            </ol>
+        </fieldset>
+        <fieldset class="action">
+            <button type="submit" class="btn btn-primary">Save configuration</button>
+        </fieldset>
+    </form>
+
+    <h2>Identifier index</h2>
+    <p>Identifiers indexed: <strong>[% indexed_count | html %]</strong></p>
+    <form method="post">
+        <input type="hidden" name="class" value="[% CLASS | html %]" />
+        <input type="hidden" name="method" value="[% METHOD | html %]" />
+        [% INCLUDE 'csrf-token.inc' %]
+        <button type="submit" name="cud-rebuild" value="1" class="btn btn-default">Rebuild index</button>
+    </form>
+    <p class="hint">The index is kept up to date when records are added, changed or deleted. Rebuild it after a bulk import that bypassed Koha, or if it seems to be out of step.</p>
+
+    <h2>Keeping the old addresses working</h2>
+    <p>Libris is configured with the old addresses. To answer them from this plugin, add these lines to the OPAC virtual host, then reload Apache:</p>
+    <pre>RewriteEngine On
+RewriteRule ^/loan-status$ /api/v1/contrib/librisservices/loan-status [PT,QSA]
+RewriteRule ^/redirect-bibitem$ /api/v1/contrib/librisservices/redirect-bibitem [PT,QSA]
+RewriteRule ^/redirect-reserve$ /api/v1/contrib/librisservices/redirect-reserve [PT,QSA]</pre>
+    <p class="hint">Or point Libris at the /api/v1/contrib/librisservices/ addresses directly. Test with a known record before switching over.</p>
+[% END %]

@@ -63,6 +63,43 @@ sub new {
 
 sub api_namespace { return 'librisservices' }
 
+=head2 configure
+
+Item filters, the identifier index (count and a rebuild button) and the Apache
+rewrite lines for the old addresses. The forms post C<cud-save> and
+C<cud-rebuild>: Koha's CSRF protection requires state-changing operations to
+start with C<cud->.
+
+=cut
+
+sub configure {
+    my ( $self, $args ) = @_;
+    my $cgi      = $self->{cgi};
+    my $settings = Koha::Plugin::Com::OpenFifth::LibrisServices::Settings->new($self);
+
+    my ( $saved, $job_id );
+    if ( $cgi->param('cud-save') ) {
+        $settings->set(
+            include_hidden    => scalar $cgi->param('include_hidden'),
+            include_withdrawn => scalar $cgi->param('include_withdrawn'),
+        );
+        $saved = 1;
+    }
+    $job_id = $self->rebuild_enqueue if $cgi->param('cud-rebuild');
+
+    my $template = $self->get_template( { file => 'templates/configure.tt' } );
+    $template->param(
+        include_hidden    => $settings->include_hidden,
+        include_withdrawn => $settings->include_withdrawn,
+        index_ready       => $settings->index_ready,
+        indexed_count     => Koha::Plugin::Com::OpenFifth::LibrisServices::Index->count,
+        saved             => $saved,
+        job_id            => $job_id,
+    );
+    $self->output_html( $template->output() );
+    return;
+}
+
 sub api_routes {
     my ($self) = @_;
     return decode_json( $self->mbf_read('api/openapi.json') );

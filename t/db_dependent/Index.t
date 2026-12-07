@@ -1,6 +1,6 @@
 use Modern::Perl;
 use Test::NoWarnings;
-use Test::More tests => 7;
+use Test::More tests => 8;
 
 use t::lib::Mocks;
 use t::lib::TestBuilder;
@@ -43,6 +43,21 @@ subtest 'table' => sub {
     like( $create, qr/KEY `[^`]*` \(`kind`,`value`\)/, 'indexed on (kind, value)' );
     like( $create, qr/`kind` enum\('bibid','libris99','isbn','issn'\) NOT NULL/, 'kind enum' );
     ok( $plugin->install, 'install is idempotent' );
+};
+
+subtest 'creating a table that exists is not DDL' => sub {
+    plan tests => 2;
+
+    # CREATE TABLE commits the open transaction even when the table exists, and
+    # Koha creates the plugin (and so runs install) wherever it is first loaded.
+    my $count = sub { ( $dbh->selectrow_array(q{SELECT COUNT(*) FROM plugin_data WHERE plugin_class = 'Libris::Test::Marker'}) )[0] };
+    $schema->storage->txn_begin;
+    $dbh->do(q{INSERT INTO plugin_data (plugin_class, plugin_key, plugin_value) VALUES ('Libris::Test::Marker', 'k', 'v')});
+    $INDEX->create_table;
+    $schema->storage->txn_rollback;
+    is( $count->(), 0, 'what was written before is still rolled back' );
+    $dbh->do(q{DELETE FROM plugin_data WHERE plugin_class = 'Libris::Test::Marker'});
+    ok( $INDEX->create_table, 'and it still reports success' );
 };
 
 $schema->storage->txn_begin;

@@ -64,18 +64,23 @@ subtest 'the page' => sub {
     like( $html, qr/name="include_hidden"/,    'hidden-items checkbox' );
     like( $html, qr/name="include_withdrawn"/, 'withdrawn-items checkbox' );
     unlike( $html, qr/name="include_hidden"[^>]*checked/, 'off by default' );
-    like( $html, qr/name="op" value="cud-rebuild"/, 'rebuild button sends op=cud-rebuild, which the CSRF middleware enforces' );
-    like( $html, qr/name="op" value="cud-save"/,    'and the save form sends op=cud-save' );
+    like(
+        $html, qr/name="op" value="cud-rebuild"/,
+        'rebuild button sends op=cud-rebuild, which the CSRF middleware enforces'
+    );
+    like( $html, qr/name="op" value="cud-save"/, 'and the save form sends op=cud-save' );
     like(
         $html, qr{RewriteRule \^/loan-status\$ /api/v1/app.pl/api/v1/contrib/librisservices/loan-status \[PT\]},
         'rewrite line for loan-status'
     );
     like(
-        $html, qr{RewriteRule \^/redirect-bibitem\$ /api/v1/app.pl/api/v1/contrib/librisservices/redirect-bibitem \[PT\]},
+        $html,
+        qr{RewriteRule \^/redirect-bibitem\$ /api/v1/app.pl/api/v1/contrib/librisservices/redirect-bibitem \[PT\]},
         'rewrite line for redirect-bibitem'
     );
     like(
-        $html, qr{RewriteRule \^/redirect-reserve\$ /api/v1/app.pl/api/v1/contrib/librisservices/redirect-reserve \[PT\]},
+        $html,
+        qr{RewriteRule \^/redirect-reserve\$ /api/v1/app.pl/api/v1/contrib/librisservices/redirect-reserve \[PT\]},
         'rewrite line for redirect-reserve'
     );
     like( $html, qr/name="csrf_token"/,         'forms carry the CSRF token' );

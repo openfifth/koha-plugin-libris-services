@@ -30,8 +30,8 @@ subtest 'one length' => sub {
 };
 
 subtest 'a missing unit means days, as in Koha' => sub {
-    is( $text->( [ rule( 28, lengthunit => undef ) ], {} ), '28 dagar', 'no lengthunit' );
-    is( $text->( [ rule( 28, lengthunit => '' ) ],    {} ), '28 dagar', 'empty lengthunit' );
+    is( $text->( [ rule( 28, lengthunit => undef ) ],   {} ), '28 dagar',  'no lengthunit' );
+    is( $text->( [ rule( 28, lengthunit => '' ) ],      {} ), '28 dagar',  'empty lengthunit' );
     is( $text->( [ rule( 12, lengthunit => 'hours' ) ], {} ), '12 timmar', 'hours still hours' );
 };
 

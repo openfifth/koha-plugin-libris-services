@@ -210,6 +210,8 @@ answered. Before moving a customer, also compare the two against their real cata
 3. Collect a sample of real requests, one query string per line (`bibid=...`, `libris_99=...`,
    `isbn=...`, `issn=...`, with `branchcode=...` if the customer uses it). The web server's access log
    for the old `/loan-status` path is a good source.
+   Use the query strings exactly as Libris sends them, extra parameters included: Koha answers 400 to
+   a parameter the plugin does not declare (the old services ignored them), and only a real request shows it.
 4. Compare:
 
    ```bash

@@ -107,6 +107,7 @@ If every item is left out the answer is still a valid, empty `Item_Information`.
 
 - **503 from every address**: the index has not been built, or the background job worker is not running. Open the configuration page and rebuild.
 - **404 for a record Libris says you have**: check its fields 001 and 003 (or 020/022). A record whose 003 is not `SELIBR`, `SE-LIBR` or `LIBRIS` cannot be found by `bibid` or `libris_99`.
+- **400 for requests that worked before**: Koha refuses any query parameter a route does not declare, and a plugin cannot change that, whereas the old services ignored them. The parameters in the table above (and `libris_isbn`, `libris_issn`) are declared. If the address registered in Libris carries any other parameter, the request fails with 400: check the registered address, and see `DEVELOPMENT.md` for how to compare real requests before switching.
 - **Records added outside Koha** (direct database imports, for instance) are not indexed until you rebuild.
 - **The addresses answer on the staff address but not on the OPAC address**: your OPAC virtual host restricts `/api`. Allow `/api/v1/contrib/librisservices/`.
 - Errors are written to Koha's normal log (`Koha::Logger`).

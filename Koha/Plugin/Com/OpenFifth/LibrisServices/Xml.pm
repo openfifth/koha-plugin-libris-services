@@ -52,7 +52,12 @@ sub render {
         for my $name ( 'Item_No', @FIELDS ) {
             my $value = $name eq 'Item_No' ? $n : $item->{$name};
             my $child = $el->appendChild( $doc->createElement($name) );
-            $child->appendText( $value // '' );
+            my $text  = $value // '';
+
+            # XML 1.0 cannot carry most control characters: one in a call number would make the
+            # whole document unparseable for Libris, so they are dropped
+            $text =~ s/[^\x09\x0A\x0D\x20-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]//g;
+            $child->appendText($text);
         }
         $n++;
     }

@@ -104,7 +104,13 @@ subtest 'a biblio is locked before its record is read' => sub {
     $other->{PrintError} = 0;    # a lock wait timeout is what the probe is looking for
     $other->do('SET SESSION innodb_lock_wait_timeout = 1');
     my $probe = sub {
-        return eval { $other->selectrow_array( 'SELECT biblionumber FROM biblio WHERE biblionumber = ? FOR UPDATE', undef, $existing ); 1 } ? 'free' : 'locked';
+        return eval {
+            $other->selectrow_array(
+                'SELECT biblionumber FROM biblio WHERE biblionumber = ? FOR UPDATE', undef,
+                $existing
+            );
+            1;
+        } ? 'free' : 'locked';
     };
 
     is( $probe->(), 'free', 'setup: nothing holds the biblio row' );
@@ -292,7 +298,10 @@ subtest 'a rebuild that indexes nothing does not mark the index ready' => sub {
     my $result = $INDEX->rebuild_all;
     is( $result->{indexed}, 0, 'nothing was indexed' );
     ok( scalar @{ $result->{failed} } > 1, 'every biblio is reported failed' );
-    ok( !$settings->index_ready, 'so the index is not marked ready: requests keep answering 503, not 404 for everything' );
+    ok(
+        !$settings->index_ready,
+        'so the index is not marked ready: requests keep answering 503, not 404 for everything'
+    );
 
     $settings->mark_index_ready(1);
     $INDEX->rebuild_all;

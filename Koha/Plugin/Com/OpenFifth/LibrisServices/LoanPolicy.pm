@@ -51,9 +51,7 @@ sub _label {
     my ($rule) = @_;
     my $n      = $rule->{issuelength};
     my $plural = $n != 1;
-    return "$n "
-        . (
-        _hours_unit($rule) ? ( $plural ? 'timmar' : 'timma' ) : ( $plural ? 'dagar' : 'dag' ) );
+    return "$n " . ( _hours_unit($rule) ? ( $plural ? 'timmar' : 'timma' ) : ( $plural ? 'dagar' : 'dag' ) );
 }
 
 sub loan_text {

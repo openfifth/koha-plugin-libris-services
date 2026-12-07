@@ -87,6 +87,7 @@ Om alla exemplar utelämnas är svaret ändå ett giltigt, tomt `Item_Informatio
 
 - **503 från alla adresser**: indexet är inte byggt, eller bakgrundsjobbsprocessen körs inte. Öppna konfigurationssidan och bygg om.
 - **404 för en post som Libris säger att ni har**: kontrollera dess fält 001 och 003 (eller 020/022). En post vars 003 inte är `SELIBR`, `SE-LIBR` eller `LIBRIS` kan inte hittas med `bibid` eller `libris_99`.
+- **400 för förfrågningar som fungerade förut**: Koha nekar alla frågeparametrar som en adress inte deklarerar, och ett plugin kan inte ändra det, medan de gamla tjänsterna ignorerade dem. Parametrarna i tabellen ovan (och `libris_isbn`, `libris_issn`) är deklarerade. Om adressen som är registrerad i Libris har några andra parametrar misslyckas förfrågan med 400: kontrollera den registrerade adressen, och se `DEVELOPMENT.md` (på engelska) för hur ni jämför verkliga förfrågningar innan ni byter.
 - **Poster som lagts till utanför Koha** (till exempel direkta databasimporter) indexeras inte förrän ni bygger om.
 - **Adresserna svarar på personaladressen men inte på OPAC-adressen**: er OPAC-värd begränsar `/api`. Tillåt `/api/v1/contrib/librisservices/`.
 - Fel skrivs till Kohas vanliga logg (`Koha::Logger`).

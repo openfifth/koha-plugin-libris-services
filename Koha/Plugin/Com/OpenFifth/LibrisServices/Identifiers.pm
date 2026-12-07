@@ -126,6 +126,7 @@ sub control_kind {
     return undef unless defined $f001 && defined $f003;
     my ( $id, $src ) = map { s/^\s+|\s+$//gr } ( $f001, $f003 );
     return undef unless length $id;
+    $src = uc $src;    # the old SQL compared 003 under the database's case-insensitive collation
     return [ 'bibid',    $id ] if $src eq 'SELIBR' || $src eq 'SE-LIBR';
     return [ 'libris99', $id ] if $src eq 'LIBRIS';
     return undef;

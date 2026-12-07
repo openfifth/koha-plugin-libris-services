@@ -104,10 +104,11 @@ sub item_hashes {
     # world and a serial can have thousands of items.
     my @list = $items->as_list;
     my @ids  = map { $_->itemnumber } @list;
-    my %due  = @ids ? map { $_->itemnumber => $_->date_due } Koha::Checkouts->search( { itemnumber => \@ids } )->as_list : ();
+    my %due =
+        @ids ? map { $_->itemnumber => $_->date_due } Koha::Checkouts->search( { itemnumber => \@ids } )->as_list : ();
     my %branch_name      = map { $_->branchcode => $_->branchname } Koha::Libraries->search->as_list;
     my %type_description = map { $_->itemtype   => $_->description } Koha::ItemTypes->search->as_list;
-    my %labels           = map { $_ => $self->_labels($_) } qw( LOC LOST DAMAGED NOT_LOAN RESTRICTED );
+    my %labels           = map { $_             => $self->_labels($_) } qw( LOC LOST DAMAGED NOT_LOAN RESTRICTED );
     my $n_holds          = Koha::Holds->search( { biblionumber => $biblionumber } )->count;
     my $item_level       = C4::Context->preference('item-level_itypes');
     my $biblio_itemtype  = $biblio->biblioitem->itemtype;
@@ -148,7 +149,7 @@ sub item_hashes {
         # The column, not Koha::Item::holding_branch: that croaks when holdingbranch is NULL
         my $holding = $item->get_column('holdingbranch');
         my $branch  = defined $holding ? $branch_name{$holding} // '' : '';
-        my $loc     = $labels{LOC}{ $item->location // '' } // '';
+        my $loc     = $labels{LOC}{ $item->location // '' }     // '';
 
         push @result, {
             Call_No                 => $item->itemcallnumber // '',

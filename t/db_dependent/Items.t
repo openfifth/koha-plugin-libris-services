@@ -264,8 +264,8 @@ subtest 'an item with no holding branch is listed' => sub {
     ok( $list, 'no exception' ) or diag $@;
     is( scalar @{ $list // [] }, 2, 'both items are listed' );
     my ($without) = grep { $_->{UniqueItemId} == $n->itemnumber } @{ $list // [] };
-    is( $without->{Location}, 'Vuxen', 'its location has no branch name, only the label' );
-    is( $without->{Status}, 'Tillgänglig', 'and its status is intact' );
+    is( $without->{Location}, 'Vuxen',       'its location has no branch name, only the label' );
+    is( $without->{Status},   'Tillgänglig', 'and its status is intact' );
 };
 
 subtest 'the number of queries does not grow with the number of items' => sub {
@@ -280,11 +280,19 @@ subtest 'the number of queries does not grow with the number of items' => sub {
     }
     my $count_for = sub {
         my ($n_items) = @_;
-        my $b = biblio();
-        my $patron = $builder->build_object( { class => 'Koha::Patrons' } );
+        my $b         = biblio();
+        my $patron    = $builder->build_object( { class => 'Koha::Patrons' } );
         for ( 1 .. $n_items ) {
             my $i = item($b);
-            $builder->build_object( { class => 'Koha::Checkouts', value => { itemnumber => $i->itemnumber, borrowernumber => $patron->borrowernumber, date_due => '2026-12-24 23:59:00' } } );
+            $builder->build_object(
+                {
+                    class => 'Koha::Checkouts',
+                    value => {
+                        itemnumber => $i->itemnumber, borrowernumber => $patron->borrowernumber,
+                        date_due   => '2026-12-24 23:59:00'
+                    }
+                }
+            );
         }
         my $storage = $schema->storage;
         $storage->debugobj( LibrisCountingStats->new );

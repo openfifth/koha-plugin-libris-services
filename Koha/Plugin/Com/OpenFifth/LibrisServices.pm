@@ -157,12 +157,13 @@ that is already waiting, or started within the last day, is reused.
 
 sub rebuild_enqueue {
     my ($self) = @_;
+
     # A worker restarted mid-rebuild leaves its job in 'started' for good, so a job that
     # started more than a day ago is not waited for.
     my $pending = Koha::BackgroundJobs->search(
         {
             type => 'plugin_librisservices_rebuild',
-            -or  => [ { status => 'new' }, { status => 'started', started_on => { '>' => \'NOW() - INTERVAL 1 DAY' } } ],
+            -or => [ { status => 'new' }, { status => 'started', started_on => { '>' => \'NOW() - INTERVAL 1 DAY' } } ],
         },
         { order_by => { -asc => 'id' }, rows => 1 }
     )->next;

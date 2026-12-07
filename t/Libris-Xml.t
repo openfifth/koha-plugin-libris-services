@@ -62,6 +62,16 @@ subtest 'characters' => sub {
     is( $root->findvalue('Item/Call_No'),  q{A & B <c> "d"}, 'XML characters are escaped and restored' );
 };
 
+subtest 'characters XML cannot carry' => sub {
+
+    # One stray control character in a call number would make the whole document unparseable
+    my $xml  = $render->( [ item( Call_No => "Hc\x01.0\x1b2\x{FFFE}", Location => "Fil\x{0}ialen\tvux" ) ] );
+    my $root = eval { parse($xml) };
+    ok( $root, 'the document still parses' ) or diag $@;
+    is( $root && $root->findvalue('Item/Call_No'),  'Hc.02',         'control characters are dropped' );
+    is( $root && $root->findvalue('Item/Location'), "Filialen\tvux", 'a tab is kept' );
+};
+
 subtest 'undef values' => sub {
     my $root = parse( $render->( [ item( Call_No => undef, Status_Date => undef ) ] ) );
     is( $root->findnodes('Item/Call_No')->size,     1,  'Call_No element still present' );

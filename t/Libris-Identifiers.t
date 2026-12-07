@@ -39,6 +39,11 @@ subtest 'control_kind' => sub {
     is_deeply( $ck->( '12345', 'SE-LIBR' ),  [ 'bibid',    '12345' ], 'SE-LIBR is a bibid' );
     is_deeply( $ck->( '99',    'LIBRIS' ),   [ 'libris99', '99' ],    'LIBRIS is a libris99' );
     is_deeply( $ck->( ' 99 ',  ' LIBRIS ' ), [ 'libris99', '99' ],    'whitespace is trimmed' );
+    is_deeply(
+        $ck->( '12345', 'selibr' ), [ 'bibid', '12345' ],
+        'the source code is matched without regard to case, as the old SQL did'
+    );
+    is_deeply( $ck->( '99', 'Libris' ), [ 'libris99', '99' ], 'also for LIBRIS' );
     is( $ck->( '1',   'OCoLC' ),  undef, 'other 003 is ignored' );
     is( $ck->( '1',   undef ),    undef, 'no 003 is ignored' );
     is( $ck->( '',    'LIBRIS' ), undef, 'empty 001 is ignored' );

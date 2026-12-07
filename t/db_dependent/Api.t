@@ -137,13 +137,21 @@ subtest 'no items listed' => sub {
 };
 
 subtest 'bad requests and no match' => sub {
-    plan tests => 12;
+    plan tests => 16;
     for my $route (qw( loan-status redirect-bibitem redirect-reserve )) {
         $t->get_ok("$BASE/$route")->status_is( 400, "$route without an identifier" );
     }
     $t->get_ok("$BASE/loan-status?bibid=0000nomatch")->status_is( 404, 'no match' );
     $t->get_ok("$BASE/redirect-bibitem?bibid=0000nomatch")->status_is( 404, 'no match for a redirect' );
     $t->get_ok("$BASE/redirect-reserve?isbn=nothing")->status_is( 404, 'no match by ISBN' );
+
+    # Koha rejects any query parameter a route does not declare, before the plugin runs, and a plugin
+    # cannot opt out. The old services ignored them, so this is a difference the README and the
+    # cutover notes warn about; this pins it so a change in Koha is noticed.
+    $t->get_ok("$BASE/loan-status?bibid=7772001&not_declared=1")
+        ->status_is( 400, 'an undeclared parameter is refused by Koha' );
+    $t->get_ok("$BASE/loan-status?bibid=7772001&libris_isbn=x&libris_issn=y")
+        ->status_is( 200, 'the two the old services accepted and ignored are declared' );
 };
 
 subtest 'redirects' => sub {

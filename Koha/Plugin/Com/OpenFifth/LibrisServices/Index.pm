@@ -125,7 +125,10 @@ sub reindex_biblio {
     my ( $class, $biblionumber ) = @_;
     Koha::Database->new->schema->txn_do(
         sub {
-            C4::Context->dbh->selectrow_array( 'SELECT biblionumber FROM biblio WHERE biblionumber = ? FOR UPDATE', undef, $biblionumber );
+            C4::Context->dbh->selectrow_array(
+                'SELECT biblionumber FROM biblio WHERE biblionumber = ? FOR UPDATE',
+                undef, $biblionumber
+            );
             $class->replace_for_biblio( $biblionumber, $class->rows_for_biblio($biblionumber) );
         }
     );

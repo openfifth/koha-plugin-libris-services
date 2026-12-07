@@ -12,6 +12,8 @@ along with the comparison links — do not edit the heading or the links by hand
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-07
+
 ## [0.1.0] - 2026-12-07
 
 ### Added
@@ -24,5 +26,6 @@ along with the comparison links — do not edit the heading or the links by hand
 - `misc/compare-with-old.sh` and a parity test, for moving from the old services.
 - English and Swedish READMEs.
 
-[Unreleased]: https://github.com/openfifth/koha-plugin-libris-services/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/openfifth/koha-plugin-libris-services/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/openfifth/koha-plugin-libris-services/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/openfifth/koha-plugin-libris-services/compare/v0.0.0...v0.1.0

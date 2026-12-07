@@ -48,13 +48,20 @@ sub process {
 
     my $size = $self->size;
     try {
-        my $indexed = Koha::Plugin::Com::OpenFifth::LibrisServices::Index->rebuild_all(
+        my $result = Koha::Plugin::Com::OpenFifth::LibrisServices::Index->rebuild_all(
             sub {
                 my ($done) = @_;
                 $self->progress( $done > $size ? $size : $done )->store;
             }
         );
-        $self->finish( { indexed => $indexed } );
+        my @failed = @{ $result->{failed} };
+        $self->finish(
+            {
+                indexed       => $result->{indexed},
+                failed_count  => scalar @failed,
+                failed        => [ @failed[ 0 .. ( $#failed > 99 ? 99 : $#failed ) ] ],    # the first hundred, for the job report
+            }
+        );
     } catch {
         Koha::Logger->get->error("LibrisServices: rebuild failed: $_");
         $self->status('failed')->store;

@@ -1,6 +1,6 @@
 use Modern::Perl;
 use Test::NoWarnings;
-use Test::More tests => 11;
+use Test::More tests => 12;
 use Test::MockModule;
 
 use t::lib::Mocks;
@@ -27,37 +27,42 @@ my $schema = Koha::Database->new->schema;
 my $dbh    = C4::Context->dbh;
 my $TABLE  = $INDEX->table_name;
 
+# Real jobs would be picked up by a background worker in KTD in the middle of other tests, so
+# nothing here queues one: the rebuild job is exercised inside a transaction below, and what
+# install does about queueing is checked by counting the call.
+my $plugin_mock = Test::MockModule->new($CLASS);
+$plugin_mock->mock( _queue_first_rebuild => sub { return } );
+
 # Plugin hooks are recorded when the plugin is installed
 $CLASS->new->install;
 Koha::Plugins->new->InstallPlugins( { include => [$CLASS] } );
 
-# install and upgrade run DDL, which commits, so this happens before the transaction opens
-subtest 'install queues the first rebuild' => sub {
-    plan tests => 5;
-    my $pending = sub {
-        Koha::BackgroundJobs->search( { type => 'plugin_librisservices_rebuild', status => [ 'new', 'started' ] } )->count;
-    };
+subtest 'install and upgrade queue the first rebuild' => sub {
+    plan tests => 4;
+    $plugin_mock->unmock('_queue_first_rebuild');
+    my $queued = 0;
+    $plugin_mock->mock( rebuild_enqueue => sub { $queued++; return 1 } );
+
     my $plugin   = $CLASS->new;
     my $settings = Koha::Plugin::Com::OpenFifth::LibrisServices::Settings->new($plugin);
-    Koha::BackgroundJobs->search( { type => 'plugin_librisservices_rebuild' } )->delete;
 
     $settings->mark_index_ready(0);
     $plugin->install;
-    is( $pending->(), 1, 'install queues a rebuild while the index is not ready' );
+    is( $queued, 1, 'install queues a rebuild while the index is not ready' );
     $plugin->upgrade;
-    is( $pending->(), 1, 'upgrade does not queue a second one' );
+    is( $queued, 2, 'so does upgrade' );
 
-    Koha::BackgroundJobs->search( { type => 'plugin_librisservices_rebuild' } )->delete;
-    $plugin->upgrade;
-    is( $pending->(), 1, 'upgrade queues one when none is pending and the index is not ready' );
-
-    Koha::BackgroundJobs->search( { type => 'plugin_librisservices_rebuild' } )->delete;
     $settings->mark_index_ready(1);
     $plugin->install;
-    is( $pending->(), 0, 'nothing is queued once the index is ready' );
+    $plugin->upgrade;
+    is( $queued, 2, 'nothing is queued once the index is ready' );
+
     $settings->mark_index_ready(0);
-    $plugin->install;
-    ok( $pending->(), 'and again when it is not' );
+    $plugin_mock->mock( rebuild_enqueue => sub { die "queue is down\n" } );
+    ok( eval { $plugin->install; 1 }, 'a failure to queue does not stop the plugin installing' );
+
+    $plugin_mock->unmock('rebuild_enqueue');
+    $plugin_mock->mock( _queue_first_rebuild => sub { return } );
 };
 
 $schema->storage->txn_begin;
@@ -171,6 +176,49 @@ subtest 'rebuild_all' => sub {
     is_deeply( \@done, [ sort { $a <=> $b } @done ], 'progress only increases' );
     is( $calls[-1][0], $calls[-1][1], 'the last call reports everything done' );
     ok( $settings->index_ready, 'index marked ready' );
+};
+
+subtest 'a rebuild survives lock conflicts and bad records' => sub {
+    plan tests => 9;
+    my $original = $INDEX->can('replace_for_biblio');
+    my ( %attempts, %always_fail );
+
+    my $index = Test::MockModule->new($INDEX);
+    $index->mock(
+        replace_for_biblio => sub {
+            my ( $class, $n, $rows ) = @_;
+            $attempts{$n}++;
+            die "DBI Exception: Deadlock found when trying to get lock; try restarting transaction\n"
+                if $always_fail{$n} || ( $n == $A && $attempts{$n} == 1 );
+            return $original->( $class, $n, $rows );
+        }
+    );
+
+    my @logged;
+    my $logger = Test::MockModule->new('Koha::Logger');
+    $logger->mock( get => sub { return bless {}, 'LibrisTestLogger' } );
+    no warnings 'once';
+    local *LibrisTestLogger::AUTOLOAD = sub { our $AUTOLOAD; push @logged, $AUTOLOAD if $AUTOLOAD =~ /::(error|warn)$/; return };
+    local *LibrisTestLogger::DESTROY  = sub { };
+
+    $dbh->do("DELETE FROM $TABLE");
+    my $result = $INDEX->rebuild_all;
+    is( $INDEX->find( { bibid => '7771002' } ), $A, 'a record that hit a deadlock once is retried and indexed' );
+    is( $attempts{$A}, 2, 'after one retry' );
+    is_deeply( $result->{failed}, [], 'nothing is reported as failed' );
+    ok( $result->{indexed} > 1, 'and the whole catalogue was indexed' );
+
+    my ($other) = grep { $_ != $A } @{ $dbh->selectcol_arrayref('SELECT biblionumber FROM biblio ORDER BY biblionumber LIMIT 5') };
+    %attempts = ();
+    %always_fail = ( $other => 1 );
+    @logged = ();
+    $dbh->do("DELETE FROM $TABLE");
+    $result = $INDEX->rebuild_all;
+    is_deeply( $result->{failed}, [$other], 'a record that keeps failing is reported' );
+    is( $attempts{$other}, 3, 'after three attempts' );
+    is( $INDEX->find( { bibid => '7771002' } ), $A, 'and the others were still indexed' );
+    ok( scalar @logged, 'the failure was logged' );
+    ok( Koha::Plugin::Com::OpenFifth::LibrisServices::Settings->new( $CLASS->new )->index_ready, 'the index is still marked ready' );
 };
 
 subtest 'rebuild job' => sub {

@@ -14,6 +14,8 @@ use Modern::Perl;
 use C4::Context;
 use Koha::Biblios;
 use Koha::Database;
+use Koha::Logger;
+use Time::HiRes qw( usleep );
 use Try::Tiny;
 
 use Koha::Plugin::Com::OpenFifth::LibrisServices::Identifiers qw( isbn_forms issn_forms rows_from_fields );
@@ -26,6 +28,9 @@ use constant MAX_VALUE => 64;
 
 # How many biblios one rebuild step handles. A package variable so tests can shrink it.
 our $BATCH_SIZE = 500;
+
+# A rebuild runs next to librarians saving records, so a biblio can hit a lock conflict
+our $ATTEMPTS = 3;
 
 =head1 NAME
 
@@ -171,12 +176,36 @@ sub biblio_count {
 
 =head2 rebuild_all
 
-    Index->rebuild_all(sub { my ($done, $total) = @_; ... });
+    my $result = Index->rebuild_all(sub { my ($done, $total) = @_; ... });
+    # { indexed => 446, failed => [ 1234 ] }
 
 Re-reads every biblio in batches of C<$BATCH_SIZE>, calling the progress
-callback after each batch, and finally marks the index ready.
+callback after each batch, and finally marks the index ready. It runs next to
+librarians saving records, so a biblio that hits a lock conflict (deadlock or
+lock wait timeout) is retried up to C<$ATTEMPTS> times, and one that still
+fails, or fails any other way, is logged and listed in C<failed>: one record
+must not stop the rest being indexed.
 
 =cut
+
+sub _reindex_biblio {
+    my ( $class, $biblionumber ) = @_;
+    for my $attempt ( 1 .. $ATTEMPTS ) {
+        my $error;
+        try {
+            $class->replace_for_biblio( $biblionumber, $class->rows_for_biblio($biblionumber) );
+        } catch {
+            $error = $_;
+        };
+        return 1 unless defined $error;
+
+        my $retry = $attempt < $ATTEMPTS && $error =~ /deadlock|lock wait timeout/i;
+        Koha::Logger->get->error("LibrisServices: could not index biblio $biblionumber (attempt $attempt): $error") unless $retry;
+        return 0 unless $retry;
+        usleep( 200_000 * $attempt );
+    }
+    return 0;
+}
 
 sub rebuild_all {
     my ( $class, $progress ) = @_;
@@ -185,11 +214,12 @@ sub rebuild_all {
     my $total = $class->biblio_count;
     my $done  = 0;
     my $last  = 0;
+    my @failed;
 
     while (1) {
         my $ids = $dbh->selectcol_arrayref( 'SELECT biblionumber FROM biblio WHERE biblionumber > ? ORDER BY biblionumber LIMIT ?', undef, $last, $BATCH_SIZE );
         last unless @{$ids};
-        $class->replace_for_biblio( $_, $class->rows_for_biblio($_) ) for @{$ids};
+        $class->_reindex_biblio($_) or push @failed, $_ for @{$ids};
         $last = $ids->[-1];
         $done += @{$ids};
         $total = $done if $done > $total;
@@ -198,7 +228,7 @@ sub rebuild_all {
 
     require Koha::Plugin::Com::OpenFifth::LibrisServices;
     Koha::Plugin::Com::OpenFifth::LibrisServices::Settings->new( Koha::Plugin::Com::OpenFifth::LibrisServices->new )->mark_index_ready(1);
-    return $done;
+    return { indexed => $done - @failed, failed => \@failed };
 }
 
 1;

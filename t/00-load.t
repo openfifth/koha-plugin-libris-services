@@ -19,6 +19,12 @@ my $expected_version = $package_json->{version};
 # Test module loading
 use_ok($plugin_module);
 
+# Instantiating a plugin that is not installed yet installs it, which queues a real background job
+# that a worker would run in the middle of other tests. Queueing is tested in t/db_dependent/IndexHooks.t.
+use Test::MockModule;
+my $queue_mock = Test::MockModule->new($plugin_module);
+$queue_mock->mock( _queue_first_rebuild => sub { return } );
+
 # Test instantiation
 my $plugin;
 lives_ok { $plugin = $plugin_module->new() } 'Plugin can be instantiated';

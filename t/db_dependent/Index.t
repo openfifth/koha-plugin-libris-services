@@ -2,6 +2,8 @@ use Modern::Perl;
 use Test::NoWarnings;
 use Test::More tests => 8;
 
+use Test::MockModule;
+
 use t::lib::Mocks;
 use t::lib::TestBuilder;
 
@@ -29,6 +31,11 @@ sub fresh_plugin {
     $schema->resultset('PluginData')->search( { plugin_class => $CLASS } )->delete;
     return $CLASS->new;
 }
+
+# install queues the first rebuild, and a background worker in KTD would pick a real job up in the
+# middle of the next test. What queueing does is tested in IndexHooks.t, with the call counted.
+my $queue_mock = Test::MockModule->new($CLASS);
+$queue_mock->mock( _queue_first_rebuild => sub { return } );
 
 # DDL is not transactional, so install happens before the transaction opens
 $dbh->do("DROP TABLE IF EXISTS $TABLE");

@@ -39,9 +39,12 @@ sub _any_of {
     return scalar grep { $_ eq $value } @{$wanted};
 }
 
+# Koha treats a rule with no unit as days (C4::Circulation), so only an explicit 'hours' is hours
+sub _hours_unit { return ( $_[0]->{lengthunit} // '' ) eq 'hours' }
+
 sub _hours {
     my ($rule) = @_;
-    return $rule->{issuelength} * ( ( $rule->{lengthunit} // '' ) eq 'days' ? 24 : 1 );
+    return $rule->{issuelength} * ( _hours_unit($rule) ? 1 : 24 );
 }
 
 sub _label {
@@ -50,7 +53,7 @@ sub _label {
     my $plural = $n != 1;
     return "$n "
         . (
-        ( $rule->{lengthunit} // '' ) eq 'days' ? ( $plural ? 'dagar' : 'dag' ) : ( $plural ? 'timmar' : 'timma' ) );
+        _hours_unit($rule) ? ( $plural ? 'timmar' : 'timma' ) : ( $plural ? 'dagar' : 'dag' ) );
 }
 
 sub loan_text {

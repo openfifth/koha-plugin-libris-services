@@ -1,7 +1,7 @@
 use Modern::Perl;
 use utf8;
 use Test::NoWarnings;
-use Test::More tests => 10;
+use Test::More tests => 12;
 
 use t::lib::Mocks;
 use t::lib::TestBuilder;
@@ -252,6 +252,53 @@ subtest 'missing values never become undef' => sub {
     item( $b, itemcallnumber => undef, location => undef, itype => undef, notforloan => 7, itemlost => 9 );
     my $h = one($b);
     is_deeply( [ grep { !defined $h->{$_} } sort keys %{$h} ], [], 'every field is defined' );
+};
+
+subtest 'an item with no holding branch is listed' => sub {
+    plan tests => 4;
+    my $b = biblio();
+    my $i = item($b);
+    my $n = item($b);
+    $schema->storage->dbh->do( 'UPDATE items SET holdingbranch = NULL WHERE itemnumber = ?', undef, $n->itemnumber );
+    my $list = eval { $items->item_hashes( $b->biblionumber, {} ) };
+    ok( $list, 'no exception' ) or diag $@;
+    is( scalar @{ $list // [] }, 2, 'both items are listed' );
+    my ($without) = grep { $_->{UniqueItemId} == $n->itemnumber } @{ $list // [] };
+    is( $without->{Location}, 'Vuxen', 'its location has no branch name, only the label' );
+    is( $without->{Status}, 'Tillgänglig', 'and its status is intact' );
+};
+
+subtest 'the number of queries does not grow with the number of items' => sub {
+    plan tests => 3;
+    {
+
+        package LibrisCountingStats;
+        use base 'DBIx::Class::Storage::Statistics';
+        our $COUNT = 0;
+        sub query_start { $COUNT++ }
+        sub query_end   { }
+    }
+    my $count_for = sub {
+        my ($n_items) = @_;
+        my $b = biblio();
+        my $patron = $builder->build_object( { class => 'Koha::Patrons' } );
+        for ( 1 .. $n_items ) {
+            my $i = item($b);
+            $builder->build_object( { class => 'Koha::Checkouts', value => { itemnumber => $i->itemnumber, borrowernumber => $patron->borrowernumber, date_due => '2026-12-24 23:59:00' } } );
+        }
+        my $storage = $schema->storage;
+        $storage->debugobj( LibrisCountingStats->new );
+        $storage->debug(1);
+        $LibrisCountingStats::COUNT = 0;
+        my $list = $items->item_hashes( $b->biblionumber, {} );
+        $storage->debug(0);
+        return ( $LibrisCountingStats::COUNT, scalar @{$list} );
+    };
+    my ( $few,  $n_few )  = $count_for->(2);
+    my ( $many, $n_many ) = $count_for->(12);
+    is( $n_many, 12, 'setup: twelve items listed' );
+    cmp_ok( $few, '>', 3, "setup: the queries are being counted ($few)" );
+    is( $many, $few, "same number of queries for 12 items as for 2 ($few)" );
 };
 
 $schema->storage->txn_rollback;

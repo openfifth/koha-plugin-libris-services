@@ -15,9 +15,11 @@ use C4::Context;
 use Koha::AuthorisedValues;
 use Koha::Biblios;
 use Koha::CirculationRules;
+use Koha::Checkouts;
 use Koha::Holds;
 use Koha::ItemTypes;
 use Koha::Items;
+use Koha::Libraries;
 
 use Koha::Plugin::Com::OpenFifth::LibrisServices::LoanPolicy;
 use Koha::Plugin::Com::OpenFifth::LibrisServices::Status;
@@ -98,17 +100,25 @@ sub item_hashes {
     $items = $items->filter_by_visible_in_opac unless $settings->include_hidden;
     $items = $items->search( {}, { order_by => 'itemnumber' } );
 
-    my %labels  = map { $_ => $self->_labels($_) } qw( LOC LOST DAMAGED NOT_LOAN RESTRICTED );
-    my $n_holds = Koha::Holds->search( { biblionumber => $biblionumber } )->count;
-    my ( %rules, %type_description );
+    # A few keyed reads for the whole list, not queries per item: this route is open to the
+    # world and a serial can have thousands of items.
+    my @list = $items->as_list;
+    my @ids  = map { $_->itemnumber } @list;
+    my %due  = @ids ? map { $_->itemnumber => $_->date_due } Koha::Checkouts->search( { itemnumber => \@ids } )->as_list : ();
+    my %branch_name      = map { $_->branchcode => $_->branchname } Koha::Libraries->search->as_list;
+    my %type_description = map { $_->itemtype   => $_->description } Koha::ItemTypes->search->as_list;
+    my %labels           = map { $_ => $self->_labels($_) } qw( LOC LOST DAMAGED NOT_LOAN RESTRICTED );
+    my $n_holds          = Koha::Holds->search( { biblionumber => $biblionumber } )->count;
+    my $item_level       = C4::Context->preference('item-level_itypes');
+    my $biblio_itemtype  = $biblio->biblioitem->itemtype;
+    my %rules;
 
     my @result;
-    for my $item ( $items->as_list ) {
-        my $effective = $item->effective_itemtype;
-        $type_description{ $effective // '' } //= do {
-            my $t = defined $effective ? Koha::ItemTypes->find($effective) : undef;
-            $t ? $t->description : undef;
-        };
+    for my $item (@list) {
+
+        # What Koha::Item::effective_itemtype gives, without its query and its warning per item
+        my $itype     = $item->itype;
+        my $effective = $item_level && defined $itype && length $itype ? $itype : $biblio_itemtype;
         my $loan_text;
         if ( defined $effective ) {
             $rules{$effective} //= $self->_rules_for($effective);
@@ -118,9 +128,8 @@ sub item_hashes {
             );
         }
 
-        my $checkout = $item->checkout;
-        my $plain    = {
-            date_due             => $checkout ? $checkout->date_due : undef,
+        my $plain = {
+            date_due             => $due{ $item->itemnumber },
             n_reservations       => $n_holds,
             notforloan           => $item->notforloan,
             notloan_label        => $labels{NOT_LOAN}{ $item->notforloan // '' },
@@ -131,13 +140,14 @@ sub item_hashes {
             damaged_label        => $labels{DAMAGED}{ $item->damaged // '' },
             restricted           => $item->restricted,
             restricted_label     => $labels{RESTRICTED}{ $item->restricted // '' },
-            itemtype_description => $type_description{ $effective          // '' },
+            itemtype_description => defined $effective ? $type_description{$effective} : undef,
         };
 
         my ( $status, $date_description, $date ) = Koha::Plugin::Com::OpenFifth::LibrisServices::Status::status($plain);
 
-        my $holding = $item->holding_branch;
-        my $branch  = $holding ? $holding->branchname       // '' : '';
+        # The column, not Koha::Item::holding_branch: that croaks when holdingbranch is NULL
+        my $holding = $item->get_column('holdingbranch');
+        my $branch  = defined $holding ? $branch_name{$holding} // '' : '';
         my $loc     = $labels{LOC}{ $item->location // '' } // '';
 
         push @result, {

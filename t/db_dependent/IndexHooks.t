@@ -1,6 +1,6 @@
 use Modern::Perl;
 use Test::NoWarnings;
-use Test::More tests => 15;
+use Test::More tests => 16;
 use Test::MockModule;
 
 use t::lib::Mocks;
@@ -67,6 +67,28 @@ subtest 'install and upgrade queue the first rebuild' => sub {
 
 $schema->storage->txn_begin;
 t::lib::Mocks::mock_preference( 'autoControlNumber', 'OFF' );
+
+# A rebuild reads every biblio in the database. The sample data on some Koha versions holds records
+# whose MARCXML has control characters, and Koha's XML parser warns about each one while it is read.
+# That is noise from the data, not from the plugin (a rebuild skips such a record: see the test below),
+# so it is let through quietly here, and anything else still reaches Test::NoWarnings.
+my @parser_noise;
+
+sub quietly {
+    my ($code) = @_;
+
+    # Perl does not call a __WARN__ handler from inside itself, so a plain warn here would go straight
+    # to STDERR and Test::NoWarnings would never see it: pass it on to the handler that was in place
+    my $outer = $SIG{__WARN__};
+    local $SIG{__WARN__} = sub {
+        if ( $_[0] =~ /parser error|PCDATA|invalid Char|not well-formed|Premature end/i ) {
+            push @parser_noise, $_[0];
+            return;
+        }
+        $outer ? $outer->(@_) : warn @_;
+    };
+    return $code->();
+}
 
 sub record {
     my (%o) = @_;
@@ -215,6 +237,37 @@ subtest 'priority bibid, libris_99, isbn, issn' => sub {
     is( $INDEX->find( {} ),                                             undef,   'no parameters finds nothing' );
 };
 
+subtest 'a record with malformed MARCXML does not stop a rebuild' => sub {
+    plan tests => 7;
+    my $bad = add( f001 => '7771099', f003 => 'SELIBR' );
+    my $xml = qq{<record xmlns="http://www.loc.gov/MARC21/slim"><leader>00000nam a2200000 a 4500</leader>}
+        . qq{<controlfield tag="001">00\x1F7771099</controlfield></record>};
+    $dbh->do( 'UPDATE biblio_metadata SET metadata = ? WHERE biblionumber = ?', undef, $xml, $bad );
+
+    $dbh->do("DELETE FROM $TABLE");
+    my $result = quietly( sub { $INDEX->rebuild_all } );
+    is_deeply( $result->{failed}, [], 'the rebuild completes without reporting a failure' );
+    is_deeply(
+        $dbh->selectall_arrayref( "SELECT kind, value FROM $TABLE WHERE biblionumber = ?", undef, $bad ), [],
+        'the malformed record has no rows'
+    );
+    is( $INDEX->find( { bibid => '7771099' } ), undef, 'and cannot be found' );
+    is( $INDEX->find( { bibid => '7771002' } ), $A,    'while the other records were indexed' );
+    ok( $result->{indexed} > 1, 'a catalogue-sized count was indexed' );
+
+    # The helper that lets the parser's noise through must let nothing else through. These are the
+    # messages the 26.05 sample data produced in CI, and an unrelated warning.
+    @parser_noise = ();
+    quietly( sub { warn ":9: parser error : PCDATA invalid Char value 31\n" } );
+    is( scalar @parser_noise, 1, 'a parser warning is swallowed, and noted' );
+    my @through;
+    {
+        local $SIG{__WARN__} = sub { push @through, @_ };
+        quietly( sub { warn "something else went wrong\n" } );
+    }
+    is_deeply( \@through, ["something else went wrong\n"], 'any other warning still reaches the test' );
+};
+
 subtest 'rebuild_all' => sub {
     plan tests => 6;
     my $settings = Koha::Plugin::Com::OpenFifth::LibrisServices::Settings->new( $CLASS->new );
@@ -225,7 +278,11 @@ subtest 'rebuild_all' => sub {
     my @calls;
     {
         local $Koha::Plugin::Com::OpenFifth::LibrisServices::Index::BATCH_SIZE = 2;
-        $INDEX->rebuild_all( sub { push @calls, [@_] } );
+        quietly(
+            sub {
+                $INDEX->rebuild_all( sub { push @calls, [@_] } );
+            }
+        );
     }
     is( $INDEX->find( { bibid => '7771002' } ), $A, 'rows restored' );
     ok( scalar @calls > 1, 'progress reported per batch' );
@@ -260,7 +317,7 @@ subtest 'a rebuild survives lock conflicts and bad records' => sub {
     local *LibrisTestLogger::DESTROY = sub { };
 
     $dbh->do("DELETE FROM $TABLE");
-    my $result = $INDEX->rebuild_all;
+    my $result = quietly( sub { $INDEX->rebuild_all } );
     is( $INDEX->find( { bibid => '7771002' } ), $A, 'a record that hit a deadlock once is retried and indexed' );
     is( $attempts{$A},                          2,  'after one retry' );
     is_deeply( $result->{failed}, [], 'nothing is reported as failed' );
@@ -272,7 +329,7 @@ subtest 'a rebuild survives lock conflicts and bad records' => sub {
     %always_fail = ( $other => 1 );
     @logged      = ();
     $dbh->do("DELETE FROM $TABLE");
-    $result = $INDEX->rebuild_all;
+    $result = quietly( sub { $INDEX->rebuild_all } );
     is_deeply( $result->{failed}, [$other], 'a record that keeps failing is reported' );
     is( $attempts{$other},                      3,  'after three attempts' );
     is( $INDEX->find( { bibid => '7771002' } ), $A, 'and the others were still indexed' );
@@ -295,7 +352,7 @@ subtest 'a rebuild that indexes nothing does not mark the index ready' => sub {
     local *LibrisTestLogger::DESTROY  = sub { };
 
     $settings->mark_index_ready(0);
-    my $result = $INDEX->rebuild_all;
+    my $result = quietly( sub { $INDEX->rebuild_all } );
     is( $result->{indexed}, 0, 'nothing was indexed' );
     ok( scalar @{ $result->{failed} } > 1, 'every biblio is reported failed' );
     ok(
@@ -304,13 +361,13 @@ subtest 'a rebuild that indexes nothing does not mark the index ready' => sub {
     );
 
     $settings->mark_index_ready(1);
-    $INDEX->rebuild_all;
+    quietly( sub { $INDEX->rebuild_all } );
     ok( $settings->index_ready, 'an index that was ready stays ready after a failed rebuild' );
 
     my $plugin = $CLASS->new;
     my $id     = $plugin->rebuild_enqueue;
     $settings->mark_index_ready(0);
-    Koha::BackgroundJobs->find($id)->process( { job_id => $id } );
+    quietly( sub { Koha::BackgroundJobs->find($id)->process( { job_id => $id } ) } );
     my $job = Koha::BackgroundJobs->find($id);
     is( $job->status, 'failed', 'the job is marked failed' );
     ok( $job->decoded_data->{failed_count} > 1, 'and says how many biblios failed' );
@@ -328,7 +385,7 @@ subtest 'rebuild job' => sub {
     my $settings = Koha::Plugin::Com::OpenFifth::LibrisServices::Settings->new($plugin);
     $settings->mark_index_ready(0);
     $dbh->do("DELETE FROM $TABLE");
-    $job->process( { job_id => $id } );
+    quietly( sub { $job->process( { job_id => $id } ) } );
     $job = Koha::BackgroundJobs->find($id);
     is( $job->status,                           'finished', 'processing finishes the job' );
     is( $INDEX->find( { bibid => '7771002' } ), $A,         'the index was rebuilt' );

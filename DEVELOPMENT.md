@@ -114,6 +114,48 @@ The workflow runs tests against three Koha versions:
 
 Tests are run using koha-testing-docker in the GitHub Actions environment.
 
+## Comparing with the old services
+
+The plugin replaces the KohaServices Plack apps (`/loan-status`, `/redirect-bibitem`,
+`/redirect-reserve`). `t/db_dependent/Parity.t` pins the status texts to what the old code
+answered. Before moving a customer, also compare the two against their real catalogue, in this order:
+
+1. Install the plugin on the customer's existing branch, with the old mounts still serving. The plugin
+   needs `enable_plugins` and a `pluginsdir` in `koha-conf.xml`, and a background job worker running.
+2. On the plugin's configuration page press **Rebuild index** and wait for the job to finish (the
+   page warns until the first rebuild has completed; until then the routes answer 503).
+3. Collect a sample of real requests, one query string per line (`bibid=...`, `libris_99=...`,
+   `isbn=...`, `issn=...`, with `branchcode=...` if the customer uses it). The web server's access log
+   for the old `/loan-status` path is a good source.
+4. Compare:
+
+   ```bash
+   misc/compare-with-old.sh https://opac.example.org \
+       https://opac.example.org/api/v1/contrib/librisservices queries.txt
+   ```
+
+   It prints a diff of the pretty-printed XML for every request that differs. The XML declaration is
+   ignored: the plugin answers in UTF-8, the old service in ISO-8859-1.
+5. Switch the paths: add the rewrite lines shown on the configuration page to the OPAC virtual
+   host (or change the address in Libris), and reload Apache.
+6. Only then move the customer to `25.11.o5th`.
+
+The plugin does not fall back to the old `k_` tables: depending on them is what this plugin removes.
+
+### Differences that are expected
+
+Anything else is worth looking into.
+
+- `Loan_Policy` shows the loan length ("28 dagar") where the old code always fell through to
+  "Lånas ut". Libraries with several lengths for different patron categories see them all listed.
+- Items hidden in the OPAC (`OpacHiddenItems`, `OpacSuppression`) and withdrawn items are left out
+  unless the corresponding settings are on.
+- When identifiers disagree, the plugin picks the record deterministically (bibid, then libris_99,
+  then ISBN, then ISSN; the lowest biblionumber on a tie) where the old code returned whichever row the
+  database produced first. `branchcode` only filters the items listed.
+- ISBNs match in both their 10 and 13 digit forms, and ISSNs with and without the hyphen.
+- Items with no holding branch are listed (the old query dropped them).
+
 ## Customization
 
 You can customize the workflow by:

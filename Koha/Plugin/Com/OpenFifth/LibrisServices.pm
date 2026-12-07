@@ -33,7 +33,7 @@ use Koha::Plugin::Com::OpenFifth::LibrisServices::I18N qw( translator );
 use Koha::Plugin::Com::OpenFifth::LibrisServices::Index;
 use Koha::Plugin::Com::OpenFifth::LibrisServices::Settings;
 
-our $VERSION         = '0.0.0';
+our $VERSION         = '0.1.0';
 our $MINIMUM_VERSION = "25.11.00.000";
 
 our $metadata = {

@@ -1,6 +1,6 @@
 use Modern::Perl;
 use Test::NoWarnings;
-use Test::More tests => 12;
+use Test::More tests => 15;
 use Test::MockModule;
 
 use t::lib::Mocks;
@@ -89,6 +89,51 @@ sub rows_for {
         { Slice => {} }, $n
     );
 }
+
+subtest 'a biblio is locked before its record is read' => sub {
+    plan tests => 4;
+
+    # First in the transaction on purpose: any earlier index write takes a shared lock on every biblio
+    # row it references, which the probe below would then see.
+    # Every writer must take the biblio row before the index rows, and read the MARC only once
+    # it holds the lock, or a rebuild and a cataloguing save can deadlock or overwrite each other
+    # with an older version of the record. A second connection probes the lock from the middle.
+    my ($existing) = $dbh->selectrow_array('SELECT MIN(biblionumber) FROM biblio');
+    my $other = $dbh->clone;
+    $other->{AutoCommit} = 1;
+    $other->{PrintError} = 0;    # a lock wait timeout is what the probe is looking for
+    $other->do('SET SESSION innodb_lock_wait_timeout = 1');
+    my $probe = sub {
+        return eval { $other->selectrow_array( 'SELECT biblionumber FROM biblio WHERE biblionumber = ? FOR UPDATE', undef, $existing ); 1 } ? 'free' : 'locked';
+    };
+
+    is( $probe->(), 'free', 'setup: nothing holds the biblio row' );
+
+    my ( %seen, @order );
+    my $index    = Test::MockModule->new($INDEX);
+    my $original = $INDEX->can('rows_for_biblio');
+    $index->mock(
+        rows_for_biblio => sub {
+            $seen{when_reading} = $probe->();
+            push @order, 'read';
+            return $original->(@_);
+        }
+    );
+    my $replace = $INDEX->can('replace_for_biblio');
+    $index->mock(
+        replace_for_biblio => sub {
+            $seen{when_writing} = $probe->();
+            push @order, 'write';
+            return $replace->(@_);
+        }
+    );
+
+    $INDEX->reindex_biblio($existing);
+    is( $seen{when_reading}, 'locked', 'the biblio row is locked while the record is read' );
+    is( $seen{when_writing}, 'locked', 'and while the rows are written' );
+    is_deeply( \@order, [ 'read', 'write' ], 'the record is read, then the rows are written' );
+    $other->disconnect;
+};
 
 my $A;
 
@@ -232,6 +277,36 @@ subtest 'a rebuild survives lock conflicts and bad records' => sub {
     );
 };
 
+subtest 'a rebuild that indexes nothing does not mark the index ready' => sub {
+    plan tests => 6;
+    my $settings = Koha::Plugin::Com::OpenFifth::LibrisServices::Settings->new( $CLASS->new );
+    my $index    = Test::MockModule->new($INDEX);
+    $index->mock( replace_for_biblio => sub { die "the table is gone\n" } );
+    my $logger = Test::MockModule->new('Koha::Logger');
+    $logger->mock( get => sub { return bless {}, 'LibrisTestLogger' } );
+    no warnings 'once';
+    local *LibrisTestLogger::AUTOLOAD = sub { return };
+    local *LibrisTestLogger::DESTROY  = sub { };
+
+    $settings->mark_index_ready(0);
+    my $result = $INDEX->rebuild_all;
+    is( $result->{indexed}, 0, 'nothing was indexed' );
+    ok( scalar @{ $result->{failed} } > 1, 'every biblio is reported failed' );
+    ok( !$settings->index_ready, 'so the index is not marked ready: requests keep answering 503, not 404 for everything' );
+
+    $settings->mark_index_ready(1);
+    $INDEX->rebuild_all;
+    ok( $settings->index_ready, 'an index that was ready stays ready after a failed rebuild' );
+
+    my $plugin = $CLASS->new;
+    my $id     = $plugin->rebuild_enqueue;
+    $settings->mark_index_ready(0);
+    Koha::BackgroundJobs->find($id)->process( { job_id => $id } );
+    my $job = Koha::BackgroundJobs->find($id);
+    is( $job->status, 'failed', 'the job is marked failed' );
+    ok( $job->decoded_data->{failed_count} > 1, 'and says how many biblios failed' );
+};
+
 subtest 'rebuild job' => sub {
     plan tests => 7;
     my $plugin = $CLASS->new;
@@ -250,6 +325,23 @@ subtest 'rebuild job' => sub {
     is( $INDEX->find( { bibid => '7771002' } ), $A,         'the index was rebuilt' );
     ok( $settings->index_ready, 'and marked ready' );
     isnt( $plugin->rebuild_enqueue, $id, 'a finished job no longer blocks a new one' );
+};
+
+subtest 'a dead job does not block rebuilds for ever' => sub {
+    plan tests => 3;
+    Koha::BackgroundJobs->search( { type => 'plugin_librisservices_rebuild' } )->delete;
+    my $plugin = $CLASS->new;
+    my $id     = $plugin->rebuild_enqueue;
+
+    # A worker restarted mid-rebuild leaves its job in 'started' for good
+    Koha::BackgroundJobs->find($id)->set( { status => 'started', started_on => \"NOW() - INTERVAL 2 DAY" } )->store;
+    my $next = $plugin->rebuild_enqueue;
+    isnt( $next, $id, 'a job started two days ago is not waited for' );
+
+    Koha::BackgroundJobs->find($next)->set( { status => 'started', started_on => \'NOW()' } )->store;
+    is( $plugin->rebuild_enqueue, $next, 'one that started just now is' );
+    Koha::BackgroundJobs->find($next)->set( { status => 'new', started_on => undef } )->store;
+    is( $plugin->rebuild_enqueue, $next, 'and so is one still waiting to start' );
 };
 
 subtest 'a failure in the index never aborts cataloguing' => sub {

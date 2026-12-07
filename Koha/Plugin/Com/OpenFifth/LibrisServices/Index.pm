@@ -108,6 +108,30 @@ sub replace_for_biblio {
     return;
 }
 
+=head2 reindex_biblio
+
+    Index->reindex_biblio($biblionumber);
+
+Reads the record and replaces its rows, in one transaction that first locks the
+C<biblio> row. Every writer (the cataloguing hook and the rebuild) takes the
+biblio row before the index rows, which is the order Koha's own transactions
+take them in (an import holds the biblio row and then runs the hook), so the
+two cannot deadlock; and because the record is read only once the lock is held, a
+rebuild cannot overwrite a newer save with rows from an older version of the record.
+
+=cut
+
+sub reindex_biblio {
+    my ( $class, $biblionumber ) = @_;
+    Koha::Database->new->schema->txn_do(
+        sub {
+            C4::Context->dbh->selectrow_array( 'SELECT biblionumber FROM biblio WHERE biblionumber = ? FOR UPDATE', undef, $biblionumber );
+            $class->replace_for_biblio( $biblionumber, $class->rows_for_biblio($biblionumber) );
+        }
+    );
+    return;
+}
+
 =head2 rows_for_biblio
 
     my $rows = Index->rows_for_biblio($biblionumber);
@@ -183,7 +207,8 @@ sub biblio_count {
     # { indexed => 446, failed => [ 1234 ] }
 
 Re-reads every biblio in batches of C<$BATCH_SIZE>, calling the progress
-callback after each batch, and finally marks the index ready. It runs next to
+callback after each batch, and finally marks the index ready (not when nothing at all
+could be indexed). It runs next to
 librarians saving records, so a biblio that hits a lock conflict (deadlock or
 lock wait timeout) is retried up to C<$ATTEMPTS> times, and one that still
 fails, or fails any other way, is logged and listed in C<failed>: one record
@@ -196,7 +221,7 @@ sub _reindex_biblio {
     for my $attempt ( 1 .. $ATTEMPTS ) {
         my $error;
         try {
-            $class->replace_for_biblio( $biblionumber, $class->rows_for_biblio($biblionumber) );
+            $class->reindex_biblio($biblionumber);
         } catch {
             $error = $_;
         };
@@ -234,9 +259,14 @@ sub rebuild_all {
     }
 
     require Koha::Plugin::Com::OpenFifth::LibrisServices;
+
+    # If every biblio failed (the table is missing, no permission) the index is empty, and
+    # calling it ready would turn every request into a 404, which Libris reads as "no such record".
+    my $indexed = $done - @failed;
     Koha::Plugin::Com::OpenFifth::LibrisServices::Settings->new( Koha::Plugin::Com::OpenFifth::LibrisServices->new )
-        ->mark_index_ready(1);
-    return { indexed => $done - @failed, failed => \@failed };
+        ->mark_index_ready(1)
+        unless @failed && !$indexed;
+    return { indexed => $indexed, failed => \@failed };
 }
 
 1;

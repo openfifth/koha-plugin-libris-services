@@ -134,7 +134,7 @@ sub after_biblio_action {
         if ( ( $params->{action} // '' ) eq 'delete' ) {
             $index->delete_for_biblio($id);
         } else {
-            $index->replace_for_biblio( $id, $index->rows_for_biblio($id) );
+            $index->reindex_biblio($id);
         }
     } catch {
         Koha::Logger->get->error("LibrisServices: could not update the identifier index: $_");
@@ -151,15 +151,20 @@ sub _translator {
 =head2 rebuild_enqueue
 
 Queues a full rebuild of the identifier index and returns the job id. A rebuild
-that is already waiting or running is reused.
+that is already waiting, or started within the last day, is reused.
 
 =cut
 
 sub rebuild_enqueue {
     my ($self) = @_;
+    # A worker restarted mid-rebuild leaves its job in 'started' for good, so a job that
+    # started more than a day ago is not waited for.
     my $pending = Koha::BackgroundJobs->search(
-        { type     => 'plugin_librisservices_rebuild', status => [ 'new', 'started' ] },
-        { order_by => { -asc => 'id' },                rows   => 1 }
+        {
+            type => 'plugin_librisservices_rebuild',
+            -or  => [ { status => 'new' }, { status => 'started', started_on => { '>' => \'NOW() - INTERVAL 1 DAY' } } ],
+        },
+        { order_by => { -asc => 'id' }, rows => 1 }
     )->next;
     return $pending->id if $pending;
     require Koha::Plugin::Com::OpenFifth::LibrisServices::BackgroundJob::Rebuild;

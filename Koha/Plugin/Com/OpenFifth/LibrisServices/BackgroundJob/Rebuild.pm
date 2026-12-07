@@ -55,6 +55,7 @@ sub process {
             }
         );
         my @failed = @{ $result->{failed} };
+        $self->status('failed')->store if @failed && !$result->{indexed};
         $self->finish(
             {
                 indexed      => $result->{indexed},

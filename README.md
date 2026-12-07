@@ -11,6 +11,21 @@ Libris is the Swedish national union catalogue. It asks each library for the sta
 an address with an identifier for the record; the XML format is defined by the National Library of Sweden.
 This plugin finds the record in Koha, reads its items, and answers in that format.
 
+![The Libris Services configuration page in the Koha staff interface: two settings for which items are listed, the identifier index with a rebuild button, and the Apache rewrite lines](docs/configure-page.png)
+
+## Why a plugin
+
+The KohaServices apps this replaces had to be wired into Koha itself: they were mounted in `plack.psgi`, which meant
+running a customised Koha branch; they needed extra Perl modules installed on the server; and they relied on tables,
+triggers and a function created by hand in the library's database.
+
+This plugin needs none of that. It is **dependency free** and **installs as an ordinary Koha plugin** on a stock Koha:
+
+- no changes to Koha's own files, so no custom Koha branch and nothing to carry through upgrades
+- no extra Perl modules: it uses only what Koha already ships
+- no hand-made database objects: the plugin creates and maintains its own table, and removes it if uninstalled
+- installing, upgrading and removing it all happen on the plugin pages
+
 ## Requirements
 
 - Koha 25.11 or later, with plugins enabled (`enable_plugins` in `koha-conf.xml`)

@@ -6,6 +6,19 @@ Besvarar de förfrågningar som Libris ställer till ett biblioteks Koha: **lån
 
 Libris är Sveriges nationella samkatalog. Den frågar varje bibliotek efter status för dess exemplar genom att anropa en adress med en identifierare för posten; XML-formatet är definierat av Kungliga biblioteket. Det här pluginet hittar posten i Koha, läser dess exemplar och svarar i det formatet.
 
+![Konfigurationssidan för Libris-tjänster i Kohas personalgränssnitt: två inställningar för vilka exemplar som visas, identifierarindexet med en knapp för ombyggnad, och Apache-omskrivningsraderna](docs/configure-page.png)
+
+## Varför ett plugin
+
+KohaServices-apparna som detta ersätter behövde kopplas in i själva Koha: de monterades i `plack.psgi`, vilket innebar att köra en anpassad Koha-gren; de krävde extra Perl-moduler installerade på servern; och de byggde på tabeller, triggers och en funktion som skapats för hand i bibliotekets databas.
+
+Det här pluginet behöver inget av det. Det är **beroendefritt** och **installeras som ett vanligt Koha-plugin** på en standard-Koha:
+
+- inga ändringar i Kohas egna filer, alltså ingen anpassad Koha-gren och inget att bära med sig genom uppgraderingar
+- inga extra Perl-moduler: det använder bara det Koha redan levererar
+- inga handgjorda databasobjekt: pluginet skapar och sköter sin egen tabell, och tar bort den om det avinstalleras
+- installation, uppgradering och borttagning sker på plugin-sidorna
+
 ## Krav
 
 - Koha 25.11 eller senare, med plugin aktiverade (`enable_plugins` i `koha-conf.xml`)

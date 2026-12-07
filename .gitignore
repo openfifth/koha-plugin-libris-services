@@ -29,7 +29,7 @@ coverage/
 
 # Client certificates and private keys. The README tells people to convert their
 # certificate into PEM files; never let those, or the original bundle, be committed.
-# (t/Navet-NoSecrets.t checks this.)
+# (t/Libris-NoSecrets.t checks this.)
 *.pem
 *.p12
 *.pfx

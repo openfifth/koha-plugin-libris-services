@@ -70,9 +70,12 @@ sub api_namespace { return 'librisservices' }
 =head2 configure
 
 Item filters, the identifier index (count and a rebuild button) and the Apache
-rewrite lines for the old addresses. The forms post C<cud-save> and
-C<cud-rebuild>: Koha's CSRF protection requires state-changing operations to
-start with C<cud->.
+rewrite lines for the old addresses.
+
+The forms POST an C<op> of C<cud-save> or C<cud-rebuild>. Koha's CSRF middleware
+requires a token on a POST whose C<op> starts with C<cud->, but it only looks at
+POSTs, so this method acts on nothing else: a GET (a link, an image tag on some
+other page) must not be able to change the settings or queue a job.
 
 =cut
 
@@ -81,15 +84,17 @@ sub configure {
     my $cgi      = $self->{cgi};
     my $settings = Koha::Plugin::Com::OpenFifth::LibrisServices::Settings->new($self);
 
+    my $op = ( $cgi->request_method // '' ) eq 'POST' ? ( $cgi->param('op') // '' ) : '';
+
     my ( $saved, $job_id );
-    if ( $cgi->param('cud-save') ) {
+    if ( $op eq 'cud-save' ) {
         $settings->set(
             include_hidden    => scalar $cgi->param('include_hidden'),
             include_withdrawn => scalar $cgi->param('include_withdrawn'),
         );
         $saved = 1;
     }
-    $job_id = $self->rebuild_enqueue if $cgi->param('cud-rebuild');
+    $job_id = $self->rebuild_enqueue if $op eq 'cud-rebuild';
 
     my $template = $self->get_template( { file => 'templates/configure.tt' } );
     $template->param(

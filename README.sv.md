@@ -21,10 +21,12 @@ Libris är Sveriges nationella samkatalog. Den frågar varje bibliotek efter sta
 
    ```apache
    RewriteEngine On
-   RewriteRule ^/loan-status$ /api/v1/contrib/librisservices/loan-status [PT,QSA]
-   RewriteRule ^/redirect-bibitem$ /api/v1/contrib/librisservices/redirect-bibitem [PT,QSA]
-   RewriteRule ^/redirect-reserve$ /api/v1/contrib/librisservices/redirect-reserve [PT,QSA]
+   RewriteRule ^/loan-status$ /api/v1/app.pl/api/v1/contrib/librisservices/loan-status [PT]
+   RewriteRule ^/redirect-bibitem$ /api/v1/app.pl/api/v1/contrib/librisservices/redirect-bibitem [PT]
+   RewriteRule ^/redirect-reserve$ /api/v1/app.pl/api/v1/contrib/librisservices/redirect-reserve [PT]
    ```
+
+Målet börjar med `/api/v1/app.pl` eftersom Kohas egen regel för `/api` inte körs efter dessa (`PT` avslutar omskrivningen), och Plack serverar API:et bara under den sökvägen.
 
 Att byta från de gamla tjänsterna: installera pluginet först och låt de gamla tjänsterna fortsätta svara, jämför svaren för ett urval verkliga förfrågningar och byt sedan. `DEVELOPMENT.md` (på engelska) beskriver hur, och innehåller ett jämförelseskript.
 

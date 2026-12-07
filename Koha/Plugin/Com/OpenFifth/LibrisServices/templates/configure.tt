@@ -18,7 +18,7 @@
         <input type="hidden" name="class" value="[% CLASS | html %]" />
         <input type="hidden" name="method" value="[% METHOD | html %]" />
         [% INCLUDE 'csrf-token.inc' %]
-        <input type="hidden" name="cud-save" value="1" />
+        <input type="hidden" name="op" value="cud-save" />
         <fieldset class="rows">
             <legend>[% lt('Items listed to Libris') | html %]</legend>
             <ol>
@@ -45,15 +45,15 @@
         <input type="hidden" name="class" value="[% CLASS | html %]" />
         <input type="hidden" name="method" value="[% METHOD | html %]" />
         [% INCLUDE 'csrf-token.inc' %]
-        <button type="submit" name="cud-rebuild" value="1" class="btn btn-default">[% lt('Rebuild index') | html %]</button>
+        <button type="submit" name="op" value="cud-rebuild" class="btn btn-default">[% lt('Rebuild index') | html %]</button>
     </form>
     <p class="hint">[% lt('The index is kept up to date when records are added, changed or deleted. Rebuild it after a bulk import that bypassed Koha, or if it seems to be out of step.') | html %]</p>
 
     <h2>[% lt('Keeping the old addresses working') | html %]</h2>
     <p>[% lt('Libris is configured with the old addresses. To answer them from this plugin, add these lines to the OPAC virtual host, then reload Apache:') | html %]</p>
     <pre>RewriteEngine On
-RewriteRule ^/loan-status$ /api/v1/contrib/librisservices/loan-status [PT,QSA]
-RewriteRule ^/redirect-bibitem$ /api/v1/contrib/librisservices/redirect-bibitem [PT,QSA]
-RewriteRule ^/redirect-reserve$ /api/v1/contrib/librisservices/redirect-reserve [PT,QSA]</pre>
+RewriteRule ^/loan-status$ /api/v1/app.pl/api/v1/contrib/librisservices/loan-status [PT]
+RewriteRule ^/redirect-bibitem$ /api/v1/app.pl/api/v1/contrib/librisservices/redirect-bibitem [PT]
+RewriteRule ^/redirect-reserve$ /api/v1/app.pl/api/v1/contrib/librisservices/redirect-reserve [PT]</pre>
     <p class="hint">[% lt('Or point Libris at the /api/v1/contrib/librisservices/ addresses directly. Test with a known record before switching over.') | html %]</p>
 [% END %]

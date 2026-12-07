@@ -1,6 +1,6 @@
 use Modern::Perl;
 use Test::NoWarnings;
-use Test::More tests => 8;
+use Test::More tests => 9;
 use Test::MockModule;
 
 use t::lib::Mocks;
@@ -46,33 +46,36 @@ sub fresh_plugin {
     return $CLASS->new;
 }
 
-# Runs configure with the given form, returns the HTML it would print
+# Runs configure with the given form, returns the HTML it would print. A form is a POST unless
+# told otherwise, as the buttons on the page are.
 sub page {
-    my ( $plugin, $form ) = @_;
+    my ( $plugin, $form, $method ) = @_;
     $html = undef;
+    local $ENV{REQUEST_METHOD} = $method // ( length( $form // '' ) ? 'POST' : 'GET' );
     $plugin->{cgi} = CGI->new( $form // '' );
     $plugin->configure( {} );
     return $html;
 }
 
 subtest 'the page' => sub {
-    plan tests => 9;
+    plan tests => 10;
     my $p    = fresh_plugin();
     my $html = page($p);
     like( $html, qr/name="include_hidden"/,    'hidden-items checkbox' );
     like( $html, qr/name="include_withdrawn"/, 'withdrawn-items checkbox' );
     unlike( $html, qr/name="include_hidden"[^>]*checked/, 'off by default' );
-    like( $html, qr/name="cud-rebuild"/, 'rebuild button' );
+    like( $html, qr/name="op" value="cud-rebuild"/, 'rebuild button sends op=cud-rebuild, which the CSRF middleware enforces' );
+    like( $html, qr/name="op" value="cud-save"/,    'and the save form sends op=cud-save' );
     like(
-        $html, qr{RewriteRule \^/loan-status\$ /api/v1/contrib/librisservices/loan-status \[PT,QSA\]},
+        $html, qr{RewriteRule \^/loan-status\$ /api/v1/app.pl/api/v1/contrib/librisservices/loan-status \[PT\]},
         'rewrite line for loan-status'
     );
     like(
-        $html, qr{RewriteRule \^/redirect-bibitem\$ /api/v1/contrib/librisservices/redirect-bibitem \[PT,QSA\]},
+        $html, qr{RewriteRule \^/redirect-bibitem\$ /api/v1/app.pl/api/v1/contrib/librisservices/redirect-bibitem \[PT\]},
         'rewrite line for redirect-bibitem'
     );
     like(
-        $html, qr{RewriteRule \^/redirect-reserve\$ /api/v1/contrib/librisservices/redirect-reserve \[PT,QSA\]},
+        $html, qr{RewriteRule \^/redirect-reserve\$ /api/v1/app.pl/api/v1/contrib/librisservices/redirect-reserve \[PT\]},
         'rewrite line for redirect-reserve'
     );
     like( $html, qr/name="csrf_token"/,         'forms carry the CSRF token' );
@@ -84,17 +87,39 @@ subtest 'saving the item filters' => sub {
     my $p = fresh_plugin();
     my $s = Koha::Plugin::Com::OpenFifth::LibrisServices::Settings->new($p);
 
-    my $html = page( $p, 'cud-save=1&include_hidden=1&include_withdrawn=1' );
+    my $html = page( $p, 'op=cud-save&include_hidden=1&include_withdrawn=1' );
     ok( $s->include_hidden && $s->include_withdrawn, 'both ticked stores both' );
     like( $html, qr/name="include_hidden"[^>]*checked/, 'and the page shows them ticked' );
     like( $html, qr/saved/i,                            'and confirms' );
 
-    page( $p, 'cud-save=1' );
+    page( $p, 'op=cud-save' );
     ok( !$s->include_hidden && !$s->include_withdrawn, 'neither ticked stores both off' );
 
-    page( $p, 'cud-save=1&include_withdrawn=1' );
+    page( $p, 'op=cud-save&include_withdrawn=1' );
     ok( !$s->include_hidden,   'one at a time: hidden off' );
     ok( $s->include_withdrawn, 'one at a time: withdrawn on' );
+};
+
+subtest 'only a POST changes anything' => sub {
+    plan tests => 5;
+
+    # Koha's C4::Auth already refuses a GET that carries a cud- op ("Cannot use GET for this
+    # request") once the template is built, and its CSRF middleware only checks POSTs. The plugin
+    # does not rely on either: it acts on nothing but a POST, and does so before any of that runs.
+    # Without that guard the GETs below would save and queue before Koha refused them.
+    my $p = fresh_plugin();
+    my $s = Koha::Plugin::Com::OpenFifth::LibrisServices::Settings->new($p);
+    $s->set( include_hidden => 0, include_withdrawn => 0 );
+    eval { page( $p, 'op=cud-save&include_hidden=1&include_withdrawn=1', 'GET' ) };
+    ok( !$s->include_hidden && !$s->include_withdrawn, 'a GET with op=cud-save saves nothing' );
+    eval { page( $p, 'op=cud-rebuild', 'GET' ) };
+    is( $queued, 0, 'a GET with op=cud-rebuild queues nothing' );
+    eval { page( $p, 'cud-save=1&include_hidden=1&include_withdrawn=1', 'POST' ) };
+    ok( !$s->include_hidden && !$s->include_withdrawn, 'the old cud-save parameter does nothing; the operation is op' );
+    page( $p, 'op=cud-save&include_hidden=1', 'POST' );
+    ok( $s->include_hidden, 'while a POST with op=cud-save does' );
+    page( $p, 'op=cud-rebuild', 'POST' );
+    is( $queued, 1, 'and a POST with op=cud-rebuild queues one rebuild' );
 };
 
 subtest 'a page view saves nothing' => sub {
@@ -111,10 +136,10 @@ subtest 'the rebuild button' => sub {
     plan tests => 4;
     my $p = fresh_plugin();
     is( $queued, 0, 'setup: nothing queued' );
-    my $html = page( $p, 'cud-rebuild=1' );
+    my $html = page( $p, 'op=cud-rebuild' );
     is( $queued, 1, 'pressing it queues a rebuild' );
     like( $html, qr{/cgi-bin/koha/admin/background_jobs\.pl\?op=view&(?:amp;)?id=4242}, 'and links to the job' );
-    page( $p, 'cud-save=1' );
+    page( $p, 'op=cud-save' );
     is( $queued, 1, 'saving the settings does not' );
 };
 
@@ -147,7 +172,7 @@ subtest 'the page in Swedish' => sub {
 
     $plugin_mock->mock(
         _translator => sub { Koha::Plugin::Com::OpenFifth::LibrisServices::I18N::translator('sv-SE') } );
-    my $html = page( $p, 'cud-rebuild=1' );
+    my $html = page( $p, 'op=cud-rebuild' );
     like( $html, qr/Ta med exemplar som är dolda i OPAC/, 'hidden-items label' );
     like( $html, qr/Ta med utgallrade exemplar/,          'withdrawn-items label' );
     like( $html, qr/Bygg om index/,                       'rebuild button' );

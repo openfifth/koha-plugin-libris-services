@@ -29,10 +29,12 @@ This plugin finds the record in Koha, reads its items, and answers in that forma
 
    ```apache
    RewriteEngine On
-   RewriteRule ^/loan-status$ /api/v1/contrib/librisservices/loan-status [PT,QSA]
-   RewriteRule ^/redirect-bibitem$ /api/v1/contrib/librisservices/redirect-bibitem [PT,QSA]
-   RewriteRule ^/redirect-reserve$ /api/v1/contrib/librisservices/redirect-reserve [PT,QSA]
+   RewriteRule ^/loan-status$ /api/v1/app.pl/api/v1/contrib/librisservices/loan-status [PT]
+   RewriteRule ^/redirect-bibitem$ /api/v1/app.pl/api/v1/contrib/librisservices/redirect-bibitem [PT]
+   RewriteRule ^/redirect-reserve$ /api/v1/app.pl/api/v1/contrib/librisservices/redirect-reserve [PT]
    ```
+
+The target starts with `/api/v1/app.pl` because Koha's own rule for `/api` does not run after these (`PT` ends rewriting), and Plack serves the API only under that path.
 
 Moving from the old services: install the plugin first and leave the old services serving, compare the answers
 for a sample of real requests, then switch. `DEVELOPMENT.md` describes how (and includes a comparison script).
